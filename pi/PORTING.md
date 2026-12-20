@@ -1,0 +1,114 @@
+# Porting kru to Pi
+
+How `scripts/build-pi.sh` turns kru, a Claude Code plugin, into a Pi package. Everything here is generated from kru's own files on each build; nothing is kept as a hand-edited copy.
+
+Checked against Pi 1.10.0 (`@earendil-works/pi-coding-agent`) and pi-subagents 0.90.0.
+
+## Why pi-subagents
+
+Pi ships no subagents: its README lists sub-agents among the features it leaves to extensions. kru's seats only work when a session can hand a task to another agent with its own prompt, model and tools, so the package depends on [pi-subagents](https://github.com/nicobailon/pi-subagents) (MIT), which adds a `subagent` tool and reads agent definitions from installed packages. `scripts/install-pi.sh` installs a pinned version of it next to the kru package.
+
+## Layout
+
+| Built path | Source | What Pi does with it |
+|---|---|---|
+| `package.json` | `VERSION` | Pi package manifest: `pi.skills` points at `./skills`, `pi-subagents.agents` at `./agents`. No extensions |
+| `skills/<name>/SKILL.md` | `skills/<name>/SKILL.md` | a skill named `kru:<name>`, run as `/skill:kru:<name>` |
+| `skills/<name>/…` | the rest of each skill folder | read on demand from the skill body |
+| `agents/<seat>.md` | `agents/<seat>.md` | a pi-subagents agent, `kru.<seat>`, started with `subagent` |
+| `ROSTER.md`, `SOURCES.md`, `TRACKER.md`, `PREFERENCES.md` | same | read by skills and seats; ROSTER's model section is regenerated |
+| `references/`, `scripts/asset/`, `scripts/kru-store.sh`, `scripts/kru-merge-lines.sh` | same | standards and helpers skills point at |
+| `LICENSE`, `NOTICE`, `VERSION` | same | |
+| `.kru-pi-build` | generated | marks a tree the build may replace |
+
+No `hooks/` and no extension ship. Pi has no hook files: its equivalent is a TypeScript extension, and kru's hooks are written for Claude Code's hook events. The package is hooks-free, like the other harness builds' hooks-free mode.
+
+## Skills
+
+| kru | Pi build | Why |
+|---|---|---|
+| `name: <dir>` | `name: kru:<dir>` | keeps kru's names apart from other packages' skills. Pi warns that `:` is outside its name pattern and loads the skill anyway |
+| `description:` (folded or wrapped) | one JSON-quoted line | Pi's 1024-character limit is checked by the build |
+| `disable-model-invocation: true` | kept | Pi honors it: the model never loads those 33 skills itself, and `/skill:kru:<name>` still runs them |
+| `allowed-tools:`, `user-invocable:` | dropped | they name Claude Code tools or have no Pi meaning |
+| `license:`, `metadata:`, `compatibility:` | kept | |
+
+## Seats
+
+| kru seat frontmatter | pi-subagents agent | Notes |
+|---|---|---|
+| `name: <seat>` | `name: <seat>` plus `package: kru` | registers as `kru.<seat>`; pi-subagents also resolves the bare name when no other agent has it, so kru's prose naming `code-reviewer` still works. None of the 41 names clash with pi-subagents' own agents |
+| `model: claude-…` | `model: vercel-ai-gateway/<id>` | from `pi/models.json`; see `pi/MODELS.md` |
+| `effort: <level>` | `thinking: <level>` | `max` becomes `xhigh`; no effort, no `thinking` line |
+| `tools: …` | `tools: …` in Pi names | see below. A builder with no tools line gets `read, bash, edit, write, grep, find, ls`, because a pi-subagents tools line is a strict allowlist |
+| `memory:`, `experimental:` | dropped | Claude Code only |
+| | `systemPromptMode: replace`, `inheritProjectContext: true`, `inheritSkills: true` | the seat body is the whole system prompt, as in Claude Code, and the seat still sees the repo's AGENTS.md and the session's skills |
+
+Seat tools, name by name:
+
+| Claude Code | Pi |
+|---|---|
+| Read, Skill | `read` (a skill is a file to read) |
+| Grep | `grep` |
+| Glob | `find` |
+| Bash | `bash` |
+| Edit, MultiEdit, NotebookEdit | `edit` |
+| Write | `write` |
+| WebFetch, WebSearch, TodoWrite, ToolSearch, AskUserQuestion, `mcp__*` | dropped: no Pi built-in. Seats fetch pages with `curl` through `bash` |
+
+Read-only seats also get `ls`. A tool name the table does not know stops the build.
+
+## Prose
+
+Rewritten in every skill and seat document the model reads:
+
+| kru text | Pi build |
+|---|---|
+| `` `Agent` `` | `` `subagent` `` |
+| `` `SendMessage` `` | `` `subagent` `resume` `` |
+| `` `TaskOutput` `` / `` `TaskStop` `` | `` `bg_wait` `` / `` `subagent` `interrupt` `` |
+| `` `TaskCreate` ``, `` `TaskUpdate` ``, `` `TaskList` ``, `` `TaskGet` ``, `` `TodoWrite` `` | a todo file |
+| `` `Explore` `` / `` `Plan` `` | the `scout` subagent / a planning subagent |
+| `` `WebFetch` `` / `` `WebSearch` `` | `` `bash` (`curl`) `` / a web search |
+| `` `AskUserQuestion` `` | a question in your reply |
+| `` `ToolSearch` `` | `` `tool_search` `` |
+| other backticked Claude Code tool names | the Pi tool from the seat table |
+| `/kru:<name>` | `/skill:kru:<name>` |
+| `claude-opus-…`, Opus, `` `sonnet` `` and the other Claude model names | `vercel-ai-gateway/<id>` from `pi/models.json`'s `prose` row |
+| `${CLAUDE_PLUGIN_ROOT}` | the `--root` path, or `<plugin-root>` with a one-line note saying it is the kru package directory |
+
+Skills that use these words as another platform's vocabulary (Cloudflare's `Agent` and `Workflow` classes in `workers-best-practices`, `agents-sdk`, `cloudflare`, `durable-objects`, `nextjs-on-cloudflare`) and `update`, which documents Claude Code itself, keep their text.
+
+One targeted reword replaces `lead`'s task-tools sentence with a todo file. Each reword must match its source exactly or the build stops, so an upstream edit to that passage shows up as a failed sync instead of a stale sentence.
+
+`ROSTER.md`'s *Model tiers* section is replaced by a table of the roster model each seat runs on. Its start and end anchors must both be found or the build stops.
+
+"Claude Code" as the name of a product (76 mentions in a build, spread across `SOURCES.md`, `ROSTER.md`, `sky`, `update`, `claude-code-delegation` and a few seats) is left as written: those passages describe Claude Code as a tool to run or a source, not the session's own tools.
+
+## Install
+
+`scripts/install-pi.sh [--agent-dir <dir>] <built-tree>` runs `pi install` twice and writes one config file:
+
+1. `npm:pi-subagents@0.90.0` (`PI_SUBAGENTS_VERSION` overrides), after removing any other pinned version.
+2. The built tree, as a local package. Pi loads it in place, so rebuilding the same path updates the install.
+3. `extensions/subagent/config.json`, merged: `parallel.concurrency`, `globalConcurrencyLimit` and `maxActiveAsyncRunsPerSession` at 2, and `scheduledRuns.enabled` off. At most two seats run at once.
+
+It never writes `auth.json` and never changes `defaultProvider` or `defaultModel`. It only reports whether a `vercel-ai-gateway` credential is present. Without one, Pi loads the skills and the seats and fails a seat run with an authentication error. A rerun installs nothing twice.
+
+## Checks
+
+| Check | What it proves |
+|---|---|
+| `build-pi.sh --check <dir>` | the manifest; no hooks or extensions; every skill built and named `kru:`; descriptions within 1024 characters; 41 seats with `package: kru`, roster models and Pi tool names only; no `memory`, `experimental` or `effort`; the ROSTER table; no `CLAUDE_PLUGIN_ROOT`, Claude model name or backticked Claude Code tool name left; a root note wherever `<plugin-root>` appears |
+| `build-pi.sh --live-check <dir>` | Pi itself, in a throwaway agent dir, loads the tree over RPC (`get_commands`) and lists every `skill:kru:*` the build wrote |
+| `scripts/build-pi.test.sh` | rebuilds are byte-identical; seat models and tools; the check catches a leftover model name, an off-roster model and a Claude Code tool name; the installer, against a stub Pi, pins pi-subagents, caps dispatch, leaves the default model alone and is idempotent |
+| `scripts/probe-pi-models.sh` | each roster model answers through the gateway (needs a credential) |
+
+`scripts/verify.sh` runs `build-pi.sh --verify`, which builds a symbolic and a resolved tree, checks both, and live-checks when a Pi binary is found.
+
+## Not ported
+
+- **Hooks.** The lead gate, handoff check, brainstorm lock, dispatch log and store sync have no Pi counterpart here.
+- **Web tools in seats.** WebFetch and WebSearch are gone from seat tool lists; seats use `curl`.
+- **MCP tools in seat tool lists.** Dropped, since a pi-subagents allowlist can only name tools the child session has.
+- **Plugin settings.** kru's settings screen has no Pi counterpart.

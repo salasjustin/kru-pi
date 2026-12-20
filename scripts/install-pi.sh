@@ -1,0 +1,104 @@
+#!/bin/bash
+# installs kru into a Pi agent dir: the pi-subagents extension that runs the seats, and the kru
+# package built by build-pi.sh. Pi has no subagents of its own, so this is what makes kru's seats
+# dispatchable.
+#   install-pi.sh [--agent-dir <dir>] <package-dir>
+#     --agent-dir   the Pi config dir (default: $PI_CODING_AGENT_DIR, else ~/.pi/agent)
+#     package-dir   a tree built by build-pi.sh (ideally with --root <package-dir>); installed in place
+# what it changes, and nothing else:
+#   - settings.json `packages`: adds npm:pi-subagents@<PI_SUBAGENTS_VERSION> and <package-dir>
+#     through `pi install`. defaultProvider, defaultModel and every other key stay as they are
+#   - extensions/subagent/config.json: merges the dispatch limits below into what is there
+# it never writes auth.json. the seats run on provider vercel-ai-gateway; it reports whether that
+# provider has a credential (an auth.json entry or AI_GATEWAY_API_KEY) and exits 0 either way.
+# env: PI_BIN (default: `pi` on PATH) · PI_SUBAGENTS_VERSION (default below)
+# exit: 0 done · 1 a step failed · 64 bad arguments.
+set -euo pipefail
+PI_SUBAGENTS_VERSION=${PI_SUBAGENTS_VERSION:-0.90.0}
+agent_dir=${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}
+usage() { sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//' >&"${1:-1}"; }
+while [ $# -gt 0 ]; do
+  case $1 in
+    --agent-dir) [ $# -ge 2 ] || { usage 2; exit 64; }; agent_dir=$2; shift 2 ;;
+    -h|--help) usage; exit 0 ;;
+    -*) usage 2; exit 64 ;;
+    *) break ;;
+  esac
+done
+[ $# -eq 1 ] || { usage 2; exit 64; }
+pkg=$(cd "$1" && pwd) || exit 64
+[ -f "$pkg/.kru-pi-build" ] && [ -f "$pkg/package.json" ] || {
+  echo "install-pi: $pkg is not a tree built by build-pi.sh" >&2; exit 1; }
+pi=${PI_BIN:-$(command -v pi || true)}
+[ -n "$pi" ] && [ -x "$pi" ] || { echo "install-pi: no Pi CLI (set PI_BIN or put pi on PATH)" >&2; exit 1; }
+mkdir -p "$agent_dir"
+
+# the package list as Pi resolves it, so a rerun installs nothing twice
+listed() { python3 -I - "$agent_dir/settings.json" "$1" <<'PY'
+import json, os, sys
+try:
+    s = json.load(open(sys.argv[1]))
+except FileNotFoundError:
+    sys.exit(1)
+want, base = sys.argv[2], os.path.dirname(sys.argv[1])
+for p in s.get("packages", []):
+    src = p if isinstance(p, str) else p.get("source", "")
+    # Pi stores a local path relative to the settings file
+    if not src.startswith(("npm:", "git:", "http")) and src:
+        src = os.path.normpath(os.path.join(base, os.path.expanduser(src)))
+    if src == want:
+        sys.exit(0)
+sys.exit(1)
+PY
+}
+
+sub="npm:pi-subagents@$PI_SUBAGENTS_VERSION"
+if listed "$sub"; then echo "pi-subagents $PI_SUBAGENTS_VERSION: already installed"
+else
+  # a different pi-subagents version would load twice; replace it
+  old=$(python3 -I - "$agent_dir/settings.json" <<'PY' || true
+import json, sys
+try: s = json.load(open(sys.argv[1]))
+except FileNotFoundError: sys.exit(0)
+for p in s.get("packages", []):
+    src = p if isinstance(p, str) else p.get("source", "")
+    if src.startswith("npm:pi-subagents"): print(src)
+PY
+)
+  for o in $old; do "$pi" --agent-dir "$agent_dir" remove "$o"; done
+  "$pi" --agent-dir "$agent_dir" install "$sub"
+fi
+if listed "$pkg"; then echo "kru package: already listed at $pkg (Pi reads it in place)"
+else "$pi" --agent-dir "$agent_dir" install "$pkg"; fi
+
+# dispatch limits: at most two seats at once, and no schedules (timed work belongs to the host)
+cfg="$agent_dir/extensions/subagent/config.json"
+mkdir -p "$(dirname "$cfg")"
+python3 -I - "$cfg" <<'PY'
+import json, os, sys, tempfile
+path = sys.argv[1]
+try:
+    cfg = json.load(open(path))
+except FileNotFoundError:
+    cfg = {}
+cfg.setdefault("parallel", {})
+cfg["parallel"]["concurrency"] = 2
+cfg["globalConcurrencyLimit"] = 2
+cfg["maxActiveAsyncRunsPerSession"] = 2
+cfg.setdefault("scheduledRuns", {})["enabled"] = False
+fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path))
+with os.fdopen(fd, "w") as f:
+    json.dump(cfg, f, indent=2); f.write("\n")
+os.replace(tmp, path)
+print(f"pi-subagents limits: 2 parallel, 2 active async runs, schedules off ({path})")
+PY
+
+if [ -n "${AI_GATEWAY_API_KEY:-}" ] || python3 -I - "$agent_dir/auth.json" <<'PY'
+import json, sys
+try: sys.exit(0 if "vercel-ai-gateway" in json.load(open(sys.argv[1])) else 1)
+except (FileNotFoundError, ValueError): sys.exit(1)
+PY
+then echo "vercel-ai-gateway: credential configured"
+else echo "vercel-ai-gateway: no credential; seats will fail until auth.json has a vercel-ai-gateway entry or AI_GATEWAY_API_KEY is set"
+fi
+echo "installed kru $(tr -d '[:space:]' < "$pkg/VERSION") into $agent_dir"
