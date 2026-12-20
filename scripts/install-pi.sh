@@ -14,6 +14,7 @@
 # env: PI_BIN (default: `pi` on PATH) · PI_SUBAGENTS_VERSION (default below)
 # exit: 0 done · 1 a step failed · 64 bad arguments.
 set -euo pipefail
+unset CDPATH                          # an exported CDPATH makes cd print, and $(cd …) capture it
 PI_SUBAGENTS_VERSION=${PI_SUBAGENTS_VERSION:-0.90.0}
 agent_dir=${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}
 usage() { sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//' >&"${1:-1}"; }

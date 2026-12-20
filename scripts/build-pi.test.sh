@@ -2,7 +2,8 @@
 # tests for build-pi.sh, install-pi.sh and probe-pi-models.sh: the build is repeatable and atomic,
 # every seat lands on its own row of pi/models.json, the check catches what the build must never leave,
 # and the installer changes only what it says. rewrite rules are tested on synthetic seats and files
-# added to a copy of the tree, so an upstream edit to kru's prose does not turn this suite red.
+# added to a copy of the tree. the real tree is built and checked too, so upstream prose the build
+# does not handle turns this suite red on purpose.
 # run: bash scripts/build-pi.test.sh. no test needs a real pi: the scripts run against stub PI_BINs
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
@@ -31,7 +32,8 @@ check "the real tree builds" '[ "$brc" = 0 ]' "$(cat "$sandbox/base.out")"
 # every later check reads this tree, so a broken build reports its cause once instead of 40 times
 [ "$brc" = 0 ] || { echo "build-pi tests: stopped, the real tree does not build"; exit 1; }
 check "builds a Pi package manifest with skills and pi-subagents agents" 'jq -e ".name == \"kru-pi\" and .version == \"$(cat "$root/VERSION")\" and .pi.skills == [\"./skills\"] and .[\"pi-subagents\"].agents == [\"./agents\"] and (.keywords | index(\"pi-package\"))" "$out/package.json" >/dev/null'
-check "the build passes its own check" 'bash "$build" --check "$out" >/dev/null 2>&1'
+bash "$build" --check "$out" > "$sandbox/check-real.out" 2>&1; crc=$?
+check "the build passes its own check" '[ "$crc" = 0 ]' "$(cat "$sandbox/check-real.out")"
 
 cp -R "$out" "$sandbox/first"
 touch "$out/stale"
@@ -73,6 +75,16 @@ bash "$build" "$sandbox/foreign" > "$sandbox/foreign.out" 2>&1; frc=$?
 check "the build refuses a directory it did not make, says why and touches nothing" '
   [ "$frc" = 1 ] && grep -q "is not a kru-pi build" "$sandbox/foreign.out" \
   && diff -r "$sandbox/foreign.before" "$sandbox/foreign" >/dev/null && [ -z "$(ls -A "$sandbox" | grep "^\.foreign\.")" ]' "$(cat "$sandbox/foreign.out")"
+mkdir "$sandbox/empty"
+check "the build accepts an existing empty directory" 'bash "$build" "$sandbox/empty" >/dev/null 2>&1 && [ -f "$sandbox/empty/.kru-pi-build" ]'
+check "the build names a PI_BIN that is a directory" '
+  PI_BIN="$sandbox" bash "$build" --live-check "$out" > "$sandbox/pibin.out" 2>&1; [ $? = 1 ] && grep -q "is not an executable file" "$sandbox/pibin.out"'
+# a relative PI_BIN still runs: live-check starts Pi from a temp dir. this stub lists no skills
+mkdir -p "$sandbox/bin"
+printf '#!/bin/bash\necho %s\n' "'{\"type\":\"response\",\"command\":\"get_commands\",\"success\":true,\"data\":{\"commands\":[]}}'" > "$sandbox/bin/pi-rpc"
+chmod +x "$sandbox/bin/pi-rpc"
+check "a relative PI_BIN is found from live-check's temp dir" '
+  (cd "$sandbox" && PI_BIN=bin/pi-rpc bash "$build" --live-check "$out") > "$sandbox/pirel.out" 2>&1; [ $? = 1 ] && grep -q "loaded 0 of" "$sandbox/pirel.out"' "$(cat "$sandbox/pirel.out" 2>/dev/null)"
 
 # ---- the rewrite rules, on synthetic inputs in a copy of the tree ----------------------------
 src="$sandbox/src"; mkdir -p "$src"
@@ -84,7 +96,15 @@ seat() {  # seat <name> <tools line or empty> <effort or empty> <body>
 }
 seat zz-reader 'Read, Grep, Glob, WebFetch, Skill, mcp__x__y' high 'Use the `Agent` tool on claude-opus-5-5. See ${CLAUDE_PLUGIN_ROOT}/references/x.md.'
 seat zz-builder '' '' 'Build it.'
-seat zz-max '' max 'Think hard.'
+seat zz-max '' max 'Think hard. Use the `Explore` agent.'
+edit "$src/agents/zz-max.md" 't.replace("description: A test seat.", "description: Thinks on Opus.")'
+# upstream may drop or rename the folders these fixtures sit in; the fixtures must not depend on it
+for d in sky roster; do
+  [ -f "$src/skills/$d/SKILL.md" ] || { mkdir -p "$src/skills/$d"
+    printf -- '---\nname: %s\ndescription: A test skill.\n---\nx\n' "$d" > "$src/skills/$d/SKILL.md"; }
+done
+mkdir -p "$src/skills/zz-skill"
+printf -- '---\nname: zz-skill\ndescription: Runs /kru:reflect on Sonnet.\n---\nx\n' > "$src/skills/zz-skill/SKILL.md"
 first=$(jq -r '.roster[0]' "$root/pi/models.json")
 prov=$(jq -r '.provider' "$root/pi/models.json")
 # each Claude family gets its own synthetic row, so a rewrite that mixes up tiers shows
@@ -95,11 +115,14 @@ jq --arg f "$first" '.roster += ["test/only-reader", "test/opus", "test/sonnet",
 printf 'A bare `Bash` waits. Run `claude -p "/kru:reflect"`.\n' > "$src/skills/sky/zz.md"
 printf 'Run `Bash` on claude-sonnet-5-5, then /kru:reflect.\n' > "$src/skills/sky/zz2.md"
 printf 'Pin `claude-opus-5-5`, never the `opus` alias.\n' > "$src/skills/roster/zz.md"
-printf 'Use `Bash` on claude-opus-6 and Opus, then /kru:reflect.\nTiers: claude-sonnet-5-5, Claude Haiku 4.5, `fable`, Fable 5.\n' > "$src/skills/lead/zz.md"
+printf 'Use `Bash` on claude-opus-6 and Opus, then /kru:reflect.\nTiers: %s.\n' \
+  'claude-opus-5-5 claude-sonnet-5-5 claude-haiku-5-5 claude-fable-5-2 `opus` `sonnet` `haiku` `fable` Opus 5 Sonnet 5 Claude Haiku 4.5 Fable 5' \
+  > "$src/skills/lead/zz.md"
 syn="$sandbox/syn"
 bash "$src/scripts/build-pi.sh" "$syn" > "$sandbox/syn.out" 2>&1
 opus="$prov/test/opus"
-check "the synthetic tree builds and passes its check" 'bash "$src/scripts/build-pi.sh" --check "$syn" >/dev/null 2>&1' "$(cat "$sandbox/syn.out")"
+bash "$src/scripts/build-pi.sh" --check "$syn" >> "$sandbox/syn.out" 2>&1; src_rc=$?
+check "the synthetic tree builds and passes its check" '[ "$src_rc" = 0 ]' "$(cat "$sandbox/syn.out")"
 check "a read-only seat maps its tools, drops MCP, fetches with bash and keeps its thinking pin" '
   grep -qx "tools: read, grep, find, bash, ls" "$syn/agents/zz-reader.md" && grep -qx "thinking: high" "$syn/agents/zz-reader.md"'
 check "each seat takes its own model row" '
@@ -108,6 +131,10 @@ check "each seat takes its own model row" '
 check "a builder gets every Pi tool and no thinking pin" '
   grep -qx "tools: read, bash, edit, write, grep, find, ls" "$syn/agents/zz-builder.md" && ! grep -q "^thinking:" "$syn/agents/zz-builder.md"'
 check "effort max becomes thinking xhigh" 'grep -qx "thinking: xhigh" "$syn/agents/zz-max.md"'
+check "a seat description gets roster model names" 'grep -qxF "description: \"Thinks on $prov/test/opus.\"" "$syn/agents/zz-max.md"'
+check "a tool rewrite after the drops its doubled article" 'grep -qxF "Think hard. Use the \`scout\` subagent agent." "$syn/agents/zz-max.md"'
+check "a skill description gets roster model names and Pi commands" '
+  grep -qxF "description: \"Runs /skill:kru:reflect on $prov/test/sonnet.\"" "$syn/skills/zz-skill/SKILL.md"'
 check "a seat body gets Pi tool and model names and a noted symbolic root" '
   f="$syn/agents/zz-reader.md"; grep -q "the \`subagent\` tool on $opus\." "$f" \
   && grep -q "<plugin-root>/references/x.md" "$f" && grep -q "kru package directory" "$f"'
@@ -117,8 +144,9 @@ check "a skill that documents Claude Code still gets roster model names" '
 check "a seat-authoring skill keeps its Claude model names" 'cmp -s "$src/skills/roster/zz.md" "$syn/skills/roster/zz.md"'
 check "any other skill gets Pi tool, model and command names" '
   grep -qxF "Use \`bash\` on $opus and $opus, then /skill:kru:reflect." "$syn/skills/lead/zz.md"'
-check "each Claude family, in each form, maps to its own tier" '
-  grep -qxF "Tiers: $prov/test/sonnet, $prov/test/haiku, \`$prov/test/fable\`, $prov/test/fable." "$syn/skills/lead/zz.md"'
+t4() { printf '%s ' "$prov/test/opus" "$prov/test/sonnet" "$prov/test/haiku" "$prov/test/fable"; }
+tiers="$(t4)\`$prov/test/opus\` \`$prov/test/sonnet\` \`$prov/test/haiku\` \`$prov/test/fable\` $(t4)"
+check "each Claude family, in each form, maps to its own tier" 'grep -qxF "Tiers: ${tiers% }." "$syn/skills/lead/zz.md"' "$(grep Tiers "$syn/skills/lead/zz.md")"
 
 # ---- build failures --------------------------------------------------------------------------
 cp "$src/pi/models.json" "$sandbox/models.keep"
@@ -132,7 +160,30 @@ jq 'del(.seats["zz-builder"])' "$sandbox/models.keep" > "$src/pi/models.json"
 stops "a seat with no model row stops the build, saying which" "seats without a model ['zz-builder']"
 jq '.prose.opus = "x/off-roster"' "$sandbox/models.keep" > "$src/pi/models.json"
 stops "a prose model off the roster stops the build" "prose name models outside the roster"
+jq --arg f "$first" '.seats["zz-ghost"] = $f' "$sandbox/models.keep" > "$src/pi/models.json"
+stops "a model row with no seat stops the build" "rows without a seat ['zz-ghost']"
+jq '.seats["zz-builder"] = "x/off-roster"' "$sandbox/models.keep" > "$src/pi/models.json"
+stops "a seat model off the roster stops the build" "seats name models outside the roster"
+jq --arg f "$first" '.roster += [$f]' "$sandbox/models.keep" > "$src/pi/models.json"
+stops "a roster model listed twice stops the build" "roster lists a model twice"
+jq 'del(.prose.fable)' "$sandbox/models.keep" > "$src/pi/models.json"
+stops "a prose map without every family stops the build" "prose needs exactly opus, sonnet, haiku and fable"
 cp "$sandbox/models.keep" "$src/pi/models.json"
+stop_seat() {  # stop_seat <test name> <message> <seat file name> <seat file text>: that seat alone stops the build
+  printf '%s' "$4" > "$src/agents/$3.md"
+  jq --arg s "$3" --arg f "$first" '.seats[$s] = $f' "$sandbox/models.keep" > "$src/pi/models.json"
+  stops "$1" "$2"
+  rm "$src/agents/$3.md"; cp "$sandbox/models.keep" "$src/pi/models.json"
+}
+fm() { printf -- '---\nname: %s\ndescription: %s\nmodel: claude-opus-5-5\n%s---\nx\n' "$@"; }
+stop_seat "an effort with no Pi level stops the build" "has no Pi thinking level" zz-e "$(fm zz-e 'A seat.' $'effort: ultra\n')"
+stop_seat "a seat named unlike its file stops the build" "differs from the file name" zz-mis "$(fm zz-other 'A seat.' '')"
+stop_seat "a tools line that edits stops the build" "a tools line that edits" zz-w "$(fm zz-w 'A seat.' $'tools: Read, Edit\n')"
+stop_seat "a quoted value the build cannot read stops it, naming the file" "agents/zz-q.md: description:" zz-q "$(fm zz-q '"bad \q"' '')"
+mkdir -p "$src/skills/zz-long"
+printf -- '---\nname: zz-long\ndescription: %s\n---\nx\n' "$(printf 'x%.0s' $(seq 1100))" > "$src/skills/zz-long/SKILL.md"
+stops "a skill description over Pi's limit stops the build" "Pi drops a skill over 1024"
+rm -r "$src/skills/zz-long"
 printf -- '---\nname: zz-narrow\ndescription: A test seat.\nmodel: claude-opus-5-5\ndisallowedTools: Edit, Write\n---\nx\n' > "$src/agents/zz-narrow.md"
 jq --arg f "$first" '.seats["zz-narrow"] = $f' "$sandbox/models.keep" > "$src/pi/models.json"
 stops "a seat key the build does not know stops it" "['disallowedTools'] has no Pi mapping"
@@ -179,22 +230,38 @@ bad; jq '.pi.skills = ["./x"]' "$syn/package.json" > "$sandbox/bad/package.json"
 caught "a manifest that is not the built layout" "$sandbox/bad" "not the built layout"
 bad; jq '.keywords = []' "$syn/package.json" > "$sandbox/bad/package.json"
 caught "a manifest with no pi-package keyword" "$sandbox/bad" "no pi-package keyword"
+bad; jq '.["pi-subagents"].agents = ["./x"]' "$syn/package.json" > "$sandbox/bad/package.json"
+caught "a manifest whose seats are not the built layout" "$sandbox/bad" "not the built layout"
+bad; echo 'not json' > "$sandbox/bad/package.json"
+caught "an unreadable manifest" "$sandbox/bad" "/package.json: "
 bad; mkdir "$sandbox/bad/hooks"
 caught "a hooks directory" "$sandbox/bad" "kru-pi is hooks-free"
-bad; rm -r "$sandbox/bad/skills/sky"
+bad; mkdir "$sandbox/bad/extensions"
+caught "an extensions directory" "$sandbox/bad" "kru-pi is hooks-free"
+bad; rm -r "$sandbox/bad/skills/zz-skill"
 caught "a missing skill" "$sandbox/bad" "skills: built"
 bad; edit "$sandbox/bad/skills/lead/SKILL.md" 't.replace("name: kru:lead\n", "name: lead\n", 1)'
 caught "a skill not named kru:<folder>" "$sandbox/bad" "want kru:lead"
 bad; edit "$sandbox/bad/skills/lead/SKILL.md" 're.sub(r"(?m)^description: .*", "description: " + "x" * 1100, t, count=1)'
 caught "a description over Pi's limit" "$sandbox/bad" "description missing or over"
+bad; edit "$sandbox/bad/skills/lead/SKILL.md" 're.sub(r"(?m)^description: .*\n", "", t, count=1)'
+caught "a missing description" "$sandbox/bad" "description missing or over"
+bad; edit "$sandbox/bad/skills/lead/SKILL.md" 't.replace("name: kru:lead\n", "name: kru:lead\nuser-invocable: false\n", 1)'
+caught "user-invocable left on a skill" "$sandbox/bad" "Claude Code-only frontmatter left"
 bad; edit "$sandbox/bad/skills/lead/SKILL.md" 't.replace("name: kru:lead\n", "name: kru:lead\nallowed-tools: Bash\n", 1)'
 caught "allowed-tools left on a skill" "$sandbox/bad" "Claude Code-only frontmatter left"
 bad; rm "$sandbox/bad/agents/zz-max.md"
 caught "a missing seat" "$sandbox/bad" "seats: built"
 bad; edit "$sandbox/bad/agents/zz-builder.md" 't.replace("package: kru\n", "package: x\n")'
 caught "a seat outside the kru package" "$sandbox/bad" "not registered as"
+bad; edit "$sandbox/bad/agents/zz-builder.md" 't.replace("name: zz-builder\n", "name: zz-other\n")'
+caught "a seat named unlike its file" "$sandbox/bad" "not registered as"
 bad; edit "$sandbox/bad/agents/zz-builder.md" 't.replace("package: kru\n", "package: kru\nmemory: local\n")'
 caught "a Claude Code-only seat key" "$sandbox/bad" "Claude Code-only key 'memory' left"
+for k in experimental effort; do
+  bad; edit "$sandbox/bad/agents/zz-builder.md" "t.replace('package: kru\\n', 'package: kru\\n$k: x\\n')"
+  caught "a seat key $k" "$sandbox/bad" "Claude Code-only key '$k' left"
+done
 bad; edit "$sandbox/bad/agents/zz-reader.md" 're.sub(r"(?m)^tools: .*", "tools: ", t)'
 caught "an empty tools line" "$sandbox/bad" "must be Pi built-ins only"
 bad; echo 'not json' > "$sandbox/bad/.kru-pi-build"
@@ -233,7 +300,8 @@ echo '{"defaultProvider":"openai-codex","defaultModel":"m","packages":["npm:pi-s
 echo '{"parallel":{"timeoutMs":5},"agentOverrides":{"x":1}}' > "$agent/extensions/subagent/config.json"
 chmod 644 "$agent/extensions/subagent/config.json"
 rel_res=$(python3 -I -c 'import os, sys; print(os.path.relpath(sys.argv[1], sys.argv[2]))' "$res" "$agent")
-inst --agent-dir "$agent" "$res" > "$sandbox/install.out" 2>&1
+# under umask 077 a fresh file would be 0600, so 0644 afterwards proves the existing mode was kept
+(umask 077; inst --agent-dir "$agent" "$res") > "$sandbox/install.out" 2>&1
 check "the installer replaces another pi-subagents pin and adds the kru package" 'jq -e --arg r "$rel_res" ".packages == [\"npm:pi-subagents@0.90.0\", \$r]" "$agent/settings.json" >/dev/null' "$(cat "$sandbox/install.out")"
 check "the installer leaves the default provider and model alone" 'jq -e ".defaultProvider == \"openai-codex\" and .defaultModel == \"m\"" "$agent/settings.json" >/dev/null'
 check "the installer merges dispatch caps of two and schedules off into the existing config" '
@@ -253,6 +321,12 @@ check "the installer refuses a tree build-pi.sh did not make, and touches nothin
 check "the installer refuses a PI_BIN that is a directory" '
   ! PI_BIN="$sandbox" bash "$install" --agent-dir "$sandbox/agent-dir-pi" "$res" 2> "$sandbox/pidir.err" \
   && grep -q "no Pi CLI" "$sandbox/pidir.err" && [ ! -e "$sandbox/agent-dir-pi/settings.json" ]'
+mkdir -p "$sandbox/dotfiles" "$sandbox/agent-link/extensions/subagent"
+echo '{"keep":1}' > "$sandbox/dotfiles/config.json"
+ln -s "$sandbox/dotfiles/config.json" "$sandbox/agent-link/extensions/subagent/config.json"
+inst --agent-dir "$sandbox/agent-link" "$res" >/dev/null 2>&1
+check "the installer writes through a symlinked config.json and keeps the link" '
+  [ -L "$sandbox/agent-link/extensions/subagent/config.json" ] && jq -e ".keep == 1 and .globalConcurrencyLimit == 2" "$sandbox/dotfiles/config.json" >/dev/null'
 : > "$STUB_LOG"
 (cd "$sandbox" && inst --agent-dir agent-rel "$res" >/dev/null 2>&1 && : > "$STUB_LOG" && inst --agent-dir agent-rel "$res" >/dev/null 2>&1)
 check "a rerun with a relative agent dir installs nothing twice" '[ -f "$sandbox/agent-rel/settings.json" ] && ! grep -qE "install|remove" "$STUB_LOG"'

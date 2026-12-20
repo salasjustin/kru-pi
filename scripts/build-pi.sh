@@ -17,6 +17,7 @@
 # the tree it made and nothing else. the seat-to-model map is pi/models.json, explained in pi/MODELS.md;
 # every other mapping is in pi/PORTING.md. installing is scripts/install-pi.sh.
 set -u
+unset CDPATH                          # an exported CDPATH makes cd print, and $(cd …) capture it
 repo=$(cd "$(dirname "$0")/.." && pwd)
 python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))' 2>/dev/null || {
   echo "build-pi: needs python3 3.11 or newer; found: $(python3 --version 2>&1 || echo none)" >&2
@@ -173,9 +174,9 @@ def parse_fm(fm, where):
                 s = " ".join([first] + rest).strip()
                 if len(s) >= 2 and s[0] == s[-1] and s[0] in "'\"":
                     try:
-                        s = json.loads(s) if s[0] == '"' else s[1:-1].replace("''", "'")
+                        s = json.loads(s, strict=False) if s[0] == '"' else s[1:-1].replace("''", "'")
                     except ValueError as e:
-                        die(f"{where}: {key}: {e}")
+                        die(f"{where}: {key}: a double-quoted value this build cannot read ({e})")
                 out[key] = s
     for line in fm.split("\n"):
         m = re.match(r"^([A-Za-z0-9_-]+):\s*(.*)$", line)
@@ -422,17 +423,24 @@ def build_tree(out, root):
 
 def claim(out):
     """refuse to replace a directory this script did not make."""
-    if out.exists() and not (out.is_dir() and ((out / MARKER).is_file() or not any(out.iterdir()))):
+    try:
+        ours = out.is_dir() and ((out / MARKER).is_file() or not any(out.iterdir()))
+    except OSError as e:
+        die(f"{out}: {e}")
+    if out.exists() and not ours:
         die(f"{out}: exists and is not a kru-pi build; remove it or pick another path")
 
 def build(out, root):
     out = out.resolve()
     claim(out)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    tmp = Path(tempfile.mkdtemp(prefix=f".{out.name}.", dir=out.parent))
-    umask = os.umask(0); os.umask(umask)
-    os.chmod(tmp, 0o777 & ~umask)     # mkdtemp makes 0700; a shared install needs the usual mode
     try:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        tmp = Path(tempfile.mkdtemp(prefix=f".{out.name}.", dir=out.parent))
+    except OSError as e:
+        die(f"{out}: {e}")
+    try:
+        umask = os.umask(0); os.umask(umask)
+        os.chmod(tmp, 0o777 & ~umask)     # mkdtemp makes 0700; a shared install needs the usual mode
         skills, seats = build_tree(tmp, root)
         old = None
         if out.exists():
@@ -447,6 +455,8 @@ def build(out, root):
             raise
         if old:
             shutil.rmtree(old, ignore_errors=True)
+            if old.exists():
+                print(f"build-pi: built, but could not remove the previous tree at {old}", file=sys.stderr)
     except BaseException as e:
         shutil.rmtree(tmp, ignore_errors=True)
         if isinstance(e, OSError):
@@ -511,7 +521,7 @@ def check(out):
     if marker.is_file():
         try:
             root = json.loads(marker.read_text(encoding="utf-8"))["root"]
-        except (ValueError, KeyError, TypeError) as e:
+        except (OSError, ValueError, KeyError, TypeError) as e:
             fail(f"{MARKER}: unreadable ({e!r})")
     for f in sorted(out.rglob("*")):
         if not f.is_file() or not is_text(f) or f.name == MARKER:
@@ -543,7 +553,7 @@ def find_pi():
         found = shutil.which(named)
         if not found:
             die(f"PI_BIN={named} is not an executable file")
-        return found
+        return os.path.abspath(found)  # live-check runs Pi from a temp dir
     return shutil.which("pi")
 
 def live_check(out, pi=None):
@@ -563,6 +573,8 @@ def live_check(out, pi=None):
             p = subprocess.run(cmd, input=req, capture_output=True, text=True, env=env, cwd=home, timeout=120)
         except subprocess.TimeoutExpired:
             die("live-check: Pi did not answer get_commands within 120 s")
+        except OSError as e:
+            die(f"live-check: could not run {pi}: {e}")
         resp = None
         for line in p.stdout.splitlines():
             try:

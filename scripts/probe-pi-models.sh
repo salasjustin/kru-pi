@@ -6,6 +6,7 @@
 # credential; this script never reads, writes or prints one. needs jq. exit: 0 every model answered,
 # 1 any failed or nothing to probe, 64 bad arguments.
 set -u
+unset CDPATH                          # an exported CDPATH makes cd print, and $(cd …) capture it
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(dirname "$here")
 pi=${PI_BIN:-pi}
