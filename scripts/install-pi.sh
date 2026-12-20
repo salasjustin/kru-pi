@@ -9,8 +9,8 @@
 #   - settings.json `packages`: adds npm:pi-subagents@<PI_SUBAGENTS_VERSION> and <package-dir>
 #     through `pi install`. defaultProvider, defaultModel and every other key stay as they are
 #   - extensions/subagent/config.json: merges the dispatch limits below into what is there
-# it never writes auth.json. the seats run on provider vercel-ai-gateway; it reports whether that
-# provider has a credential (an auth.json entry or AI_GATEWAY_API_KEY) and exits 0 either way.
+# it never writes auth.json. it reports whether the seats' provider (vercel-ai-gateway, read from the
+# built seats) has a credential (an auth.json entry or AI_GATEWAY_API_KEY) and exits 0 either way.
 # env: PI_BIN (default: `pi` on PATH) · PI_SUBAGENTS_VERSION (default below)
 # exit: 0 done · 1 a step failed · 64 bad arguments.
 set -euo pipefail
@@ -93,12 +93,14 @@ os.replace(tmp, path)
 print(f"pi-subagents limits: 2 parallel, 2 active async runs, schedules off ({path})")
 PY
 
-if [ -n "${AI_GATEWAY_API_KEY:-}" ] || python3 -I - "$agent_dir/auth.json" <<'PY'
+# the seats' provider, read from the built seats so it follows pi/models.json
+provider=$(sed -n 's#^model: \([^/]*\)/.*#\1#p' "$pkg"/agents/*.md | sort -u | head -1)
+if [ -n "${AI_GATEWAY_API_KEY:-}" ] || python3 -I - "$agent_dir/auth.json" "$provider" <<'PY'
 import json, sys
-try: sys.exit(0 if "vercel-ai-gateway" in json.load(open(sys.argv[1])) else 1)
+try: sys.exit(0 if sys.argv[2] in json.load(open(sys.argv[1])) else 1)
 except (FileNotFoundError, ValueError): sys.exit(1)
 PY
-then echo "vercel-ai-gateway: credential configured"
-else echo "vercel-ai-gateway: no credential; seats will fail until auth.json has a vercel-ai-gateway entry or AI_GATEWAY_API_KEY is set"
+then echo "$provider: credential configured"
+else echo "$provider: no credential; seats will fail until auth.json has a $provider entry or AI_GATEWAY_API_KEY is set"
 fi
 echo "installed kru $(tr -d '[:space:]' < "$pkg/VERSION") into $agent_dir"

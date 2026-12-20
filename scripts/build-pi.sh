@@ -22,7 +22,7 @@ python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))' 2>/dev/null || {
   echo "build-pi: needs python3 3.11 or newer; found: $(python3 --version 2>&1 || echo none)" >&2
   exit 1
 }
-KRU_REPO=$repo exec python3 - "$@" <<'PY'
+KRU_REPO=$repo exec python3 -I - "$@" <<'PY'
 import json, os, re, shutil, subprocess, sys, tempfile
 from pathlib import Path
 
@@ -71,7 +71,7 @@ MCP_TOOL = re.compile(r"mcp__[A-Za-z0-9_-]+__[A-Za-z0-9_-]+")
 SEAT_TOOLS = {
     "Read": ["read"], "Grep": ["grep"], "Glob": ["find"], "Bash": ["bash"],
     "Edit": ["edit"], "MultiEdit": ["edit"], "NotebookEdit": ["edit"], "Write": ["write"],
-    "Skill": ["read"], "WebFetch": None, "WebSearch": None, "TodoWrite": None,
+    "Skill": ["read"], "WebFetch": ["bash"], "WebSearch": None, "TodoWrite": None,
     "ToolSearch": None, "AskUserQuestion": None,
 }
 # a seat's effort pin becomes its pi-subagents thinking level; no pin inherits the session's
@@ -108,10 +108,14 @@ TOOL_NAMES = {
 # --check fails when one of these is left behind, backticked, in a document the model reads
 CLAUDE_ONLY = set(TOOL_NAMES) | {"Task"}
 # skills about other platforms use these words as their own vocabulary (Cloudflare's `Agent` and
-# `Workflow` classes), and the update skill documents Claude Code itself, so the tool-name rules
-# skip them
+# `Workflow` classes, Go's `Read`, the tool names in a Sky run's `approvalPolicy`), and the update
+# skill documents Claude Code itself, so the tool-name rules skip them
 OWN_VOCABULARY = ("skills/workers-best-practices/", "skills/agents-sdk/", "skills/cloudflare/",
-                  "skills/durable-objects/", "skills/nextjs-on-cloudflare/", "skills/update/")
+                  "skills/durable-objects/", "skills/nextjs-on-cloudflare/", "skills/update/",
+                  "skills/sky/", "skills/go/")
+# skills that write or record the upstream seat files, whose `model:` lines are Claude ids that
+# pi/models.json maps at build time. their model names are the rule they teach, so they stay
+MODEL_VOCABULARY = ("skills/roster/", "skills/update/", "skills/writing-for-agents/")
 # Pi runs a skill as /skill:<name>, and kru's skills are named kru:<name>
 SLASH_SKILL = (re.compile(r"(?<![\w/.:$-])/kru:([a-z][a-z0-9-]*)"), r"/skill:kru:\1")
 DOUBLE_ARTICLE = re.compile(r"\b(No|no|own|the|The|your|a|an) (?:the|an?) (`scout` subagent|planning subagent)")
@@ -207,13 +211,10 @@ def roster_model_section():
     rows = "".join(f"| {', '.join(f'`{s}`' for s in seats)} | **`{gateway(model)}`** |\n"
                    for model, seats in sorted(tiers.items()))
     unused = [m for m in ROSTER if m not in tiers]
-    spare = (f" The roster's other models (`{'`, `'.join(unused)}`) carry no seat; "
-             "`pi/MODELS.md` in the kru-pi repo says why.") if unused else ""
-    return (ROSTER_MODEL_START + "\nEvery seat is a pi-subagents agent (`kru.<seat>`) pinned to a Vercel AI "
-            "Gateway model in its `model:` line, so the team's cost does not follow the session's model. "
-            "Judgment seats and the builders that read mockups run on `moonshotai/kimi-k3.1-pro`; the other "
-            "builders on `zai/glm-5.3`; the bounded test, tooling and review seats on the pinned "
-            "`deepseek/deepseek-v4.1-flash-1214`." + spare + "\n\n"
+    spare = (f" The roster's other models (`{'`, `'.join(unused)}`) carry no seat.") if unused else ""
+    return (ROSTER_MODEL_START + "\nEvery seat is a pi-subagents agent (`kru.<seat>`) pinned to a "
+            f"`{PROVIDER}` model in its `model:` line, so the team's cost does not follow the session's "
+            "model. `pi/MODELS.md` in the kru-pi repo says why each seat runs where it does." + spare + "\n\n"
             "| Seat(s) | `model:` |\n|---|---|\n" + rows + "\n"
             "**Thinking is pinned where the output *is* a judgment, and inherited everywhere else.** A seat's "
             "`thinking:` line keeps its upstream effort pin (`high` on the review and planning seats, `medium` "
@@ -246,7 +247,9 @@ def rewrite(text, root, rel):
         if old in text:
             text = text.replace(old, new)
             REWORDS_USED.add((rel, old))
-    text = rewrite_models(rewrite_root(text, root))
+    text = rewrite_root(text, root)
+    if not rel.startswith(MODEL_VOCABULARY):
+        text = rewrite_models(text)
     text = SLASH_SKILL[0].sub(SLASH_SKILL[1], text)
     if rel.startswith(OWN_VOCABULARY):
         return text
@@ -305,7 +308,10 @@ def build_skills(out, root):
         fm = parse_fm(fm_text)
         if fm.get("name") != sdir.name:
             die(f"{rel}: frontmatter name {fm.get('name')!r} differs from the folder name")
-        desc = SLASH_SKILL[0].sub(SLASH_SKILL[1], rewrite_models(one_line(fm["description"])))
+        desc = one_line(fm["description"])
+        if not rel.startswith(MODEL_VOCABULARY):
+            desc = rewrite_models(desc)
+        desc = SLASH_SKILL[0].sub(SLASH_SKILL[1], desc)
         if len(desc) > MAX_DESCRIPTION:
             die(f"{rel}: description is {len(desc)} characters; Pi drops a skill over {MAX_DESCRIPTION}")
         rest = keep_keys(fm_text, SKILL_KEYS)
@@ -326,7 +332,7 @@ def seat_tools(value, where):
         if not name:
             continue
         if MCP_TOOL.fullmatch(name):
-            continue                  # Pi seats get no MCP servers; PORTING.md says what that costs
+            continue                  # no MCP server is wired for seats; pi/PORTING.md says what that costs
         if name not in SEAT_TOOLS:
             die(f"{where}: tool {name!r} has no Pi mapping; add it to SEAT_TOOLS")
         for t in SEAT_TOOLS[name] or []:
@@ -488,8 +494,9 @@ def check(out):
             fail(f"{rel}: CLAUDE_PLUGIN_ROOT left")
         if f.suffix != ".md":
             continue
-        for mm in CLAUDE_MODEL_LEFT.finditer(text):
-            fail(f"{rel}: Claude model name {mm.group(0)!r} left"); break
+        if not rel.startswith(MODEL_VOCABULARY):
+            for mm in CLAUDE_MODEL_LEFT.finditer(text):
+                fail(f"{rel}: Claude model name {mm.group(0)!r} left"); break
         if not rel.startswith(OWN_VOCABULARY):
             for mm in re.finditer(r"`(" + "|".join(sorted(CLAUDE_ONLY)) + r")`", text):
                 fail(f"{rel}: Claude Code tool name {mm.group(0)} left"); break

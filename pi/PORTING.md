@@ -51,10 +51,10 @@ Seat tools, name by name:
 | Read, Skill | `read` (a skill is a file to read) |
 | Grep | `grep` |
 | Glob | `find` |
-| Bash | `bash` |
+| Bash, WebFetch | `bash` (a page is fetched with `curl`) |
 | Edit, MultiEdit, NotebookEdit | `edit` |
 | Write | `write` |
-| WebFetch, WebSearch, TodoWrite, ToolSearch, AskUserQuestion, `mcp__*` | dropped: no Pi built-in. Seats fetch pages with `curl` through `bash` |
+| WebSearch, TodoWrite, ToolSearch, AskUserQuestion, `mcp__*` | dropped: no Pi built-in, and no MCP server wired for seats (see *Not ported*) |
 
 Read-only seats also get `ls`. A tool name the table does not know stops the build.
 
@@ -77,7 +77,9 @@ Rewritten in every skill and seat document the model reads:
 | `claude-opus-…`, Opus, `` `sonnet` `` and the other Claude model names | `vercel-ai-gateway/<id>` from `pi/models.json`'s `prose` row |
 | `${CLAUDE_PLUGIN_ROOT}` | the `--root` path, or `<plugin-root>` with a one-line note saying it is the kru package directory |
 
-Skills that use these words as another platform's vocabulary (Cloudflare's `Agent` and `Workflow` classes in `workers-best-practices`, `agents-sdk`, `cloudflare`, `durable-objects`, `nextjs-on-cloudflare`) and `update`, which documents Claude Code itself, keep their text.
+Skills that use these words as another platform's vocabulary keep their tool names: Cloudflare's `Agent` and `Workflow` classes in `workers-best-practices`, `agents-sdk`, `cloudflare`, `durable-objects` and `nextjs-on-cloudflare`; Go's `Read` in `go`; the tool names of a Sky run's `approvalPolicy` in `sky`; and `update`, which documents Claude Code itself.
+
+`roster`, `update` and `writing-for-agents` keep their Claude model names. They write and record the upstream seat files, whose `model:` lines stay Claude ids that `pi/models.json` maps at build time, so a seat hired here needs a row in `pi/models.json` too (the build stops without one).
 
 One targeted reword replaces `lead`'s task-tools sentence with a todo file. Each reword must match its source exactly or the build stops, so an upstream edit to that passage shows up as a failed sync instead of a stale sentence.
 
@@ -101,7 +103,7 @@ It never writes `auth.json` and never changes `defaultProvider` or `defaultModel
 |---|---|
 | `build-pi.sh --check <dir>` | the manifest; no hooks or extensions; every skill built and named `kru:`; descriptions within 1024 characters; 41 seats with `package: kru`, roster models and Pi tool names only; no `memory`, `experimental` or `effort`; the ROSTER table; no `CLAUDE_PLUGIN_ROOT`, Claude model name or backticked Claude Code tool name left; a root note wherever `<plugin-root>` appears |
 | `build-pi.sh --live-check <dir>` | Pi itself, in a throwaway agent dir, loads the tree over RPC (`get_commands`) and lists every `skill:kru:*` the build wrote |
-| `scripts/build-pi.test.sh` | rebuilds are byte-identical; seat models and tools; the check catches a leftover model name, an off-roster model and a Claude Code tool name; the installer, against a stub Pi, pins pi-subagents, caps dispatch, leaves the default model alone and is idempotent |
+| `scripts/build-pi.test.sh` | rebuilds are byte-identical; seat models, tools and thinking levels (`max` to `xhigh`); kept vocabulary in `sky`, `go` and `roster`; the check catches a leftover model name, an off-roster model, a Claude Code tool name, `<plugin-root>` with no note and a leftover `CLAUDE_PLUGIN_ROOT`; a failed build keeps the previous tree; the installer, against a stub Pi, replaces another pi-subagents pin, caps dispatch, leaves the default model alone and reruns cleanly |
 | `scripts/probe-pi-models.sh` | each roster model answers through the gateway (needs a credential) |
 
 `scripts/verify.sh` runs `build-pi.sh --verify`, which builds a symbolic and a resolved tree, checks both, and live-checks when a Pi binary is found.
@@ -109,6 +111,12 @@ It never writes `auth.json` and never changes `defaultProvider` or `defaultModel
 ## Not ported
 
 - **Hooks.** The lead gate, handoff check, brainstorm lock, dispatch log and store sync have no Pi counterpart here.
-- **Web tools in seats.** WebFetch and WebSearch are gone from seat tool lists; seats use `curl`.
-- **MCP tools in seat tool lists.** Dropped, since a pi-subagents allowlist can only name tools the child session has.
+- **Web tools in seats.** WebFetch becomes `bash`, so a seat fetches a page with `curl`; WebSearch is gone.
+- **MCP tools in seat tool lists.** Dropped. pi-subagents accepts `mcp:<server>/<tool>` entries, but the servers kru's seats name (context7, chrome-devtools) are not configured for Pi sessions here, so the reviewers, the planner, `visual-reviewer` and `accessibility-reviewer` run without them. Map them in `SEAT_TOOLS` once a Pi setup has those servers.
 - **Plugin settings.** kru's settings screen has no Pi counterpart.
+
+## Known limits
+
+- **The `kru:` prefix.** Pi's skill-name rule wants lowercase letters, digits and hyphens, so it logs a warning for each of the 127 `kru:` names and loads them anyway. The prefix stays because every other harness uses it and the OpenBot role filter keys on it. `--live-check` counts loaded skills and does not read these warnings.
+- **Seats start dormant on some models.** Under pi-subagents' automatic tool activation, a session may start with only `subagents_enable`; the model calls it once before the first `subagent` call.
+- **`deepseek/deepseek-v4.1-flash-1214` needs an online catalog.** Pi 1.10.0's bundled model list predates it, so the five seats on it resolve only after Pi has refreshed its model catalog online once (`models-store.json` in the agent dir). `--live-check` runs offline and does not resolve seat models.
