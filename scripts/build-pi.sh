@@ -346,7 +346,7 @@ def build_skills(out, root):
         if len(desc) > MAX_DESCRIPTION:
             die(f"{rel}: description is {len(desc)} characters; Pi drops a skill over {MAX_DESCRIPTION}")
         rest = keep_keys(fm_text, SKILL_KEYS)
-        # the kru: prefix keeps the names every other harness uses, and the OpenBot role filter keys on it
+        # the kru: prefix keeps the names every other harness uses, which name-based skill filters match on
         head = f"---\nname: kru:{sdir.name}\ndescription: {json.dumps(desc, ensure_ascii=False)}\n"
         head += (rest + "\n" if rest else "") + "---\n"
         write(out / rel, with_note(head + rewrite(body, root, rel), root))

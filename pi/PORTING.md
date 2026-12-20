@@ -121,7 +121,7 @@ It never writes `auth.json` and never changes `defaultProvider` or `defaultModel
 
 ## Known limits
 
-- **The `kru:` prefix.** Pi's skill-name rule wants lowercase letters, digits and hyphens, so it logs a warning for each of the 127 `kru:` names and loads them anyway. The prefix stays because every other harness uses it and the OpenBot role filter keys on it. `--live-check` counts loaded skills and does not read these warnings.
+- **The `kru:` prefix.** Pi's skill-name rule wants lowercase letters, digits and hyphens, so it logs a warning for each of the 127 `kru:` names and loads them anyway. The prefix stays because every other harness uses it, and tools that filter skills by name match on it. `--live-check` counts loaded skills and does not read these warnings.
 - **Seats start dormant on some models.** Under pi-subagents' automatic tool activation, a session may start with only `subagents_enable`; the model calls it once before the first `subagent` call.
 - **`deepseek/deepseek-v4.1-flash-1214` needs an online catalog.** Pi 1.10.0's bundled model list predates it, so the five seats on it resolve only after Pi has refreshed its model catalog online once (`models-store.json` in the agent dir). `--live-check` runs offline and does not resolve seat models.
 - **`update` names `${CLAUDE_PLUGIN_ROOT}` as a Claude Code term.** Its feature table lists the variable as something Claude Code provides; the build turns it into the package path like every other mention. `update` describes Claude Code, so a Pi session has no use for that row.
