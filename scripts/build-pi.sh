@@ -41,11 +41,20 @@ def die(msg):
 # family gets the roster model of that tier. checked here so a seat added upstream with no row
 # fails the build instead of shipping on the session's default model
 # ---------------------------------------------------------------------------------------------
-MODELS = json.loads((REPO / "pi/models.json").read_text(encoding="utf-8"))
-PROVIDER = MODELS["provider"]
-ROSTER = MODELS["roster"]
-SEAT_MODELS = MODELS["seats"]
-PROSE_MODELS = MODELS["prose"]
+PROVIDER = ROSTER = SEAT_MODELS = PROSE_MODELS = None   # set by load_models() once the arguments parse
+
+def load_models():
+    global PROVIDER, ROSTER, SEAT_MODELS, PROSE_MODELS
+    try:
+        m = json.loads((REPO / "pi/models.json").read_text(encoding="utf-8"))
+        PROVIDER, ROSTER, SEAT_MODELS, PROSE_MODELS = m["provider"], m["roster"], m["seats"], m["prose"]
+    except KeyError as e:
+        die(f"pi/models.json: no {e.args[0]!r} key")
+    except (OSError, ValueError, TypeError) as e:
+        die(f"pi/models.json: {e}")
+    if not (isinstance(PROVIDER, str) and isinstance(ROSTER, list)
+            and isinstance(SEAT_MODELS, dict) and isinstance(PROSE_MODELS, dict)):
+        die("pi/models.json: provider must be a string, roster a list, seats and prose objects")
 
 def check_model_map():
     seats = sorted(p.stem for p in (REPO / "agents").glob("*.md"))
@@ -124,6 +133,14 @@ DOUBLE_ARTICLE = re.compile(r"\b(No|no|own|the|The|your|a|an) (?:the|an?) (`scou
 # targeted Pi rewords. every pair must match in its source file or the build stops, so an upstream
 # edit that moves a passage is caught during sync instead of shipping Claude wording
 REWORDS = {
+    "skills/setup/SKILL.md": [
+        ("**The lead's board is user-scoped too.** The task tools it tracks work in ship off on newer models,\n"
+         "and their one switch is `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` in `~/.claude/settings.json` → `env`. Check\n"
+         "`env`; unset, hand the user the line `${CLAUDE_PLUGIN_ROOT}/hooks/check-task-tools.sh` prints — it\n"
+         "lands on their next restart.",
+         "**The lead's board is a todo file.** Pi has no task tools, so there is nothing to switch on: the\n"
+         "lead keeps its worklist in a todo file it owns."),
+    ],
     "skills/lead/SKILL.md": [
         ("Keep a running worklist in the task tools (`TaskCreate` ·\n`TaskUpdate`, or `TodoWrite` where those are off).",
          "Keep a running worklist in a todo file you own (Pi has no task\ntools)."),
@@ -317,6 +334,8 @@ def build_skills(out, root):
         fm = parse_fm(fm_text, rel)
         if fm.get("name") != sdir.name:
             die(f"{rel}: frontmatter name {fm.get('name')!r} differs from the folder name")
+        if not fm.get("description"):
+            die(f"{rel}: no description")
         desc = one_line(fm["description"])
         if not rel.startswith(MODEL_VOCABULARY):
             desc = rewrite_models(desc)
@@ -367,6 +386,8 @@ def build_seats(out, root):
         name = fm.get("name", "")
         if name != f.stem:
             die(f"{rel}: frontmatter name {name!r} differs from the file name")
+        if not fm.get("description"):
+            die(f"{rel}: no description")
         lines = [f"name: {name}", f"package: {PACKAGE}",
                  f"description: {json.dumps(rewrite_models(one_line(fm['description'])), ensure_ascii=False)}",
                  f"model: {gateway(SEAT_MODELS[name])}"]
@@ -445,7 +466,11 @@ def build(out, root):
         old = None
         if out.exists():
             old = Path(tempfile.mkdtemp(prefix=f".{out.name}.old.", dir=out.parent))
-            out.rename(old / "tree")
+            try:
+                out.rename(old / "tree")
+            except BaseException:
+                old.rmdir()
+                raise
         try:
             tmp.rename(out)
         except BaseException:
@@ -523,6 +548,8 @@ def check(out):
             root = json.loads(marker.read_text(encoding="utf-8"))["root"]
         except (OSError, ValueError, KeyError, TypeError) as e:
             fail(f"{MARKER}: unreadable ({e!r})")
+    else:
+        fail(f"{MARKER}: missing; build the tree with build-pi.sh")
     for f in sorted(out.rglob("*")):
         if not f.is_file() or not is_text(f) or f.name == MARKER:
             continue
@@ -540,6 +567,10 @@ def check(out):
                 fail(f"{rel}: Claude Code tool name {mm.group(0)} left"); break
         if root == ROOT_TOKEN and ROOT_TOKEN in text and "kru package directory" not in text:
             fail(f"{rel}: {ROOT_TOKEN} with no note saying what it is")
+        for mm in re.finditer(re.escape(root) + r"/([A-Za-z0-9_./-]+)", text):
+            path = mm.group(1).rstrip(".,")
+            if path and not (out / path).exists():
+                fail(f"{rel}: {root}/{path} is not in the package"); break
     if bad:
         print("\n".join(f"check: {b}" for b in bad), file=sys.stderr)
         sys.exit(1)
@@ -563,6 +594,8 @@ def live_check(out, pi=None):
         die("live-check: no Pi CLI (set PI_BIN or put pi on PATH)")
     out = Path(out).resolve()
     want = sorted(f"skill:kru:{p.parent.name}" for p in (out / "skills").glob("*/SKILL.md"))
+    if not want or not (out / MARKER).is_file():
+        die(f"live-check: {out} is not a kru-pi build (no build marker or no skills/*/SKILL.md)")
     with tempfile.TemporaryDirectory(prefix="kru-pi-live.") as home:
         env = {**os.environ, "PI_OFFLINE": "1", "PI_SKIP_VERSION_CHECK": "1"}
         env.pop("PI_CODING_AGENT_DIR", None)
@@ -619,6 +652,7 @@ def usage(code):
 args = sys.argv[1:]
 if not args or args[0] in ("-h", "--help"):
     usage(0 if args else 64)
+load_models()
 if args[0] in ("--check", "--live-check"):
     if len(args) != 2:
         usage(64)

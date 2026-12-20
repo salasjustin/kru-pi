@@ -6,6 +6,7 @@
 # does not handle turns this suite red on purpose.
 # run: bash scripts/build-pi.test.sh. no test needs a real pi: the scripts run against stub PI_BINs
 set -u
+unset CDPATH                          # an exported CDPATH makes cd print, and $(cd …) capture it
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(dirname "$here")
 build="$here/build-pi.sh"
@@ -13,7 +14,7 @@ install="$here/install-pi.sh"
 probe="$here/probe-pi-models.sh"
 
 sandbox=$(cd "$(mktemp -d)" && pwd -P)
-trap 'rm -rf "$sandbox"' EXIT
+trap 'chmod -R u+rwx "$sandbox" 2>/dev/null; rm -rf "$sandbox"' EXIT
 pass=0 fail=0
 report() {
   if [ "$2" = true ]; then pass=$((pass + 1)); else
@@ -85,6 +86,33 @@ printf '#!/bin/bash\necho %s\n' "'{\"type\":\"response\",\"command\":\"get_comma
 chmod +x "$sandbox/bin/pi-rpc"
 check "a relative PI_BIN is found from live-check's temp dir" '
   (cd "$sandbox" && PI_BIN=bin/pi-rpc bash "$build" --live-check "$out") > "$sandbox/pirel.out" 2>&1; [ $? = 1 ] && grep -q "loaded 0 of" "$sandbox/pirel.out"' "$(cat "$sandbox/pirel.out" 2>/dev/null)"
+check "live-check refuses a package that is not a kru-pi build" '
+  PI_BIN="$sandbox/bin/pi-rpc" bash "$build" --live-check "$sandbox/foreign" > "$sandbox/livefor.out" 2>&1; [ $? = 1 ] && grep -q "is not a kru-pi build" "$sandbox/livefor.out"' "$(cat "$sandbox/livefor.out" 2>/dev/null)"
+printf '#!/nonexistent/interpreter\n' > "$sandbox/bin/pi-broken"; chmod +x "$sandbox/bin/pi-broken"
+check "live-check names a Pi it cannot start" '
+  PI_BIN="$sandbox/bin/pi-broken" bash "$build" --live-check "$out" > "$sandbox/livebrk.out" 2>&1; [ $? = 1 ] && grep -q "could not run" "$sandbox/livebrk.out" && ! grep -q Traceback "$sandbox/livebrk.out"' "$(cat "$sandbox/livebrk.out" 2>/dev/null)"
+# an exported CDPATH that holds a scripts/ dir would send the script's own cd elsewhere
+mkdir -p "$sandbox/cdp/scripts"
+check "the build runs by a relative path with CDPATH exported" '(cd "$root" && CDPATH="$sandbox/cdp" bash scripts/build-pi.sh "$sandbox/cdpout" >/dev/null 2>&1) && [ -f "$sandbox/cdpout/.kru-pi-build" ]'
+# file system refusals: one line naming the path, no traceback. root ignores modes, so these skip there
+if [ "$(id -u)" != 0 ]; then
+  oneline() { [ "$1" = 1 ] && grep -q "^build-pi: " "$2" && ! grep -q Traceback "$2"; }
+  mkdir "$sandbox/deny" && chmod 000 "$sandbox/deny"
+  bash "$build" "$sandbox/deny" > "$sandbox/deny.out" 2>&1; drc=$?
+  check "an output dir it cannot read stops the build in one line" 'oneline "$drc" "$sandbox/deny.out"' "$(cat "$sandbox/deny.out")"
+  mkdir "$sandbox/ro" && chmod 555 "$sandbox/ro"
+  bash "$build" "$sandbox/ro/new" > "$sandbox/ro.out" 2>&1; rorc=$?
+  check "a parent it cannot write stops the build in one line" 'oneline "$rorc" "$sandbox/ro.out"' "$(cat "$sandbox/ro.out")"
+  mkdir "$sandbox/lock" && bash "$build" "$sandbox/lock/t" >/dev/null 2>&1 && chmod 555 "$sandbox/lock/t"
+  bash "$build" "$sandbox/lock/t" > "$sandbox/lock.out" 2>&1; lkrc=$?
+  check "a tree it cannot move aside stops the build and leaves no temp dir" '
+    oneline "$lkrc" "$sandbox/lock.out" && [ "$(ls -A "$sandbox/lock")" = t ]' "$(cat "$sandbox/lock.out"; ls -A "$sandbox/lock")"
+  chmod 755 "$sandbox/lock/t"
+  mkdir "$sandbox/stuck" && bash "$build" "$sandbox/stuck/t" >/dev/null 2>&1 && chmod 555 "$sandbox/stuck/t/skills/lead"
+  bash "$build" "$sandbox/stuck/t" > "$sandbox/stuck.out" 2>&1; strc=$?
+  check "a previous tree it cannot remove is reported, and the new tree is in place" '
+    [ "$strc" = 0 ] && grep -q "could not remove the previous tree" "$sandbox/stuck.out" && [ -w "$sandbox/stuck/t/skills/lead" ]' "$(cat "$sandbox/stuck.out")"
+fi
 
 # ---- the rewrite rules, on synthetic inputs in a copy of the tree ----------------------------
 src="$sandbox/src"; mkdir -p "$src"
@@ -94,7 +122,8 @@ seat() {  # seat <name> <tools line or empty> <effort or empty> <body>
     [ -n "$2" ] && echo "tools: $2"; echo "model: claude-opus-5-5"; [ -n "$3" ] && echo "effort: $3"
     echo "---"; printf '%s\n' "$4"; } > "$src/agents/$1.md"
 }
-seat zz-reader 'Read, Grep, Glob, WebFetch, Skill, mcp__x__y' high 'Use the `Agent` tool on claude-opus-5-5. See ${CLAUDE_PLUGIN_ROOT}/references/x.md.'
+seat zz-reader 'Read, Grep, Glob, WebFetch, Skill, mcp__x__y' high 'Use the `Agent` tool on claude-opus-5-5. See ${CLAUDE_PLUGIN_ROOT}/references/x.md and $CLAUDE_PLUGIN_ROOT/references/y.md.'
+touch "$src/references/x.md" "$src/references/y.md"   # --check needs every plugin-root path to exist
 seat zz-builder '' '' 'Build it.'
 seat zz-max '' max 'Think hard. Use the `Explore` agent.'
 edit "$src/agents/zz-max.md" 't.replace("description: A test seat.", "description: Thinks on Opus.")'
@@ -105,6 +134,8 @@ for d in sky roster; do
 done
 mkdir -p "$src/skills/zz-skill"
 printf -- '---\nname: zz-skill\ndescription: Runs /kru:reflect on Sonnet.\n---\nx\n' > "$src/skills/zz-skill/SKILL.md"
+mkdir -p "$src/skills/zz-tab"
+printf -- '---\nname: zz-tab\ndescription: "Tab\there."\n---\nx\n' > "$src/skills/zz-tab/SKILL.md"
 first=$(jq -r '.roster[0]' "$root/pi/models.json")
 prov=$(jq -r '.provider' "$root/pi/models.json")
 # each Claude family gets its own synthetic row, so a rewrite that mixes up tiers shows
@@ -137,7 +168,8 @@ check "a skill description gets roster model names and Pi commands" '
   grep -qxF "description: \"Runs /skill:kru:reflect on $prov/test/sonnet.\"" "$syn/skills/zz-skill/SKILL.md"'
 check "a seat body gets Pi tool and model names and a noted symbolic root" '
   f="$syn/agents/zz-reader.md"; grep -q "the \`subagent\` tool on $opus\." "$f" \
-  && grep -q "<plugin-root>/references/x.md" "$f" && grep -q "kru package directory" "$f"'
+  && grep -q "<plugin-root>/references/x.md and <plugin-root>/references/y.md" "$f" && grep -q "kru package directory" "$f"'
+check "a double-quoted description may hold a tab" 'grep -qxF "description: \"Tab here.\"" "$syn/skills/zz-tab/SKILL.md"'
 check "a skill that documents Claude Code keeps its tool names and /kru: commands" 'cmp -s "$src/skills/sky/zz.md" "$syn/skills/sky/zz.md"'
 check "a skill that documents Claude Code still gets roster model names" '
   grep -qxF "Run \`Bash\` on $prov/test/sonnet, then /kru:reflect." "$syn/skills/sky/zz2.md"'
@@ -168,7 +200,16 @@ jq --arg f "$first" '.roster += [$f]' "$sandbox/models.keep" > "$src/pi/models.j
 stops "a roster model listed twice stops the build" "roster lists a model twice"
 jq 'del(.prose.fable)' "$sandbox/models.keep" > "$src/pi/models.json"
 stops "a prose map without every family stops the build" "prose needs exactly opus, sonnet, haiku and fable"
+printf '{"provider": "x",,}' > "$src/pi/models.json"
+stops "a models.json that is not JSON stops the build in one line" "pi/models.json: "
+check "--help works with a broken models.json" 'bash "$src/scripts/build-pi.sh" --help >/dev/null 2>&1'
+jq 'del(.seats)' "$sandbox/models.keep" > "$src/pi/models.json"
+stops "a models.json missing a key names it" "pi/models.json: no 'seats' key"
 cp "$sandbox/models.keep" "$src/pi/models.json"
+mkdir -p "$src/skills/zz-nodesc"
+printf -- '---\nname: zz-nodesc\n---\nx\n' > "$src/skills/zz-nodesc/SKILL.md"
+stops "a skill with no description stops the build, naming it" "skills/zz-nodesc/SKILL.md: no description"
+rm -r "$src/skills/zz-nodesc"
 stop_seat() {  # stop_seat <test name> <message> <seat file name> <seat file text>: that seat alone stops the build
   printf '%s' "$4" > "$src/agents/$3.md"
   jq --arg s "$3" --arg f "$first" '.seats[$s] = $f' "$sandbox/models.keep" > "$src/pi/models.json"
@@ -180,6 +221,7 @@ stop_seat "an effort with no Pi level stops the build" "has no Pi thinking level
 stop_seat "a seat named unlike its file stops the build" "differs from the file name" zz-mis "$(fm zz-other 'A seat.' '')"
 stop_seat "a tools line that edits stops the build" "a tools line that edits" zz-w "$(fm zz-w 'A seat.' $'tools: Read, Edit\n')"
 stop_seat "a quoted value the build cannot read stops it, naming the file" "agents/zz-q.md: description:" zz-q "$(fm zz-q '"bad \q"' '')"
+stop_seat "a seat with no description stops the build, naming it" "agents/zz-nd.md: no description" zz-nd "$(printf -- '---\nname: zz-nd\nmodel: claude-opus-5-5\n---\nx\n')"
 mkdir -p "$src/skills/zz-long"
 printf -- '---\nname: zz-long\ndescription: %s\n---\nx\n' "$(printf 'x%.0s' $(seq 1100))" > "$src/skills/zz-long/SKILL.md"
 stops "a skill description over Pi's limit stops the build" "Pi drops a skill over 1024"
@@ -224,6 +266,8 @@ bad; edit "$sandbox/bad/agents/zz-reader.md" 't.replace("tools: read,", "tools: 
 caught "a tool Pi lacks" "$sandbox/bad" "must be Pi built-ins only"
 bad; rm "$sandbox/bad/ROSTER.md"
 caught "a missing ROSTER.md, without a traceback" "$sandbox/bad" "no seat-to-model table"
+bad; printf '\nRun this on Opus 5.\n' >> "$sandbox/bad/skills/lead/SKILL.md"
+caught "a Claude model's display name" "$sandbox/bad" "Claude model name 'Opus' left"
 bad; printf '\nThe `sonnet` alias.\n' >> "$sandbox/bad/skills/lead/SKILL.md"
 caught "a backticked Claude model alias" "$sandbox/bad" "Claude model name"
 bad; jq '.pi.skills = ["./x"]' "$syn/package.json" > "$sandbox/bad/package.json"
@@ -238,6 +282,10 @@ bad; mkdir "$sandbox/bad/hooks"
 caught "a hooks directory" "$sandbox/bad" "kru-pi is hooks-free"
 bad; mkdir "$sandbox/bad/extensions"
 caught "an extensions directory" "$sandbox/bad" "kru-pi is hooks-free"
+bad; jq '.pi.extensions = ["./x"]' "$syn/package.json" > "$sandbox/bad/package.json"
+caught "extensions in the manifest" "$sandbox/bad" "kru-pi is hooks-free"
+bad; printf '\nRun <plugin-root>/hooks/nope.sh.\n' >> "$sandbox/bad/agents/zz-reader.md"
+caught "a plugin-root path the package does not ship" "$sandbox/bad" "<plugin-root>/hooks/nope.sh is not in the package"
 bad; rm -r "$sandbox/bad/skills/zz-skill"
 caught "a missing skill" "$sandbox/bad" "skills: built"
 bad; edit "$sandbox/bad/skills/lead/SKILL.md" 't.replace("name: kru:lead\n", "name: lead\n", 1)'
@@ -266,6 +314,13 @@ bad; edit "$sandbox/bad/agents/zz-reader.md" 're.sub(r"(?m)^tools: .*", "tools: 
 caught "an empty tools line" "$sandbox/bad" "must be Pi built-ins only"
 bad; echo 'not json' > "$sandbox/bad/.kru-pi-build"
 caught "an unreadable build marker, without a traceback" "$sandbox/bad" ".kru-pi-build: unreadable"
+bad; rm "$sandbox/bad/.kru-pi-build"
+caught "a missing build marker" "$sandbox/bad" ".kru-pi-build: missing"
+if [ "$(id -u)" != 0 ]; then
+  bad; chmod 000 "$sandbox/bad/.kru-pi-build"
+  caught "a build marker it may not read, without a traceback" "$sandbox/bad" ".kru-pi-build: unreadable (PermissionError"
+  chmod 644 "$sandbox/bad/.kru-pi-build"
+fi
 
 # ---- install-pi.sh, against a stub pi that records its arguments and edits settings like Pi ------
 stub="$sandbox/pi"
@@ -296,13 +351,13 @@ inst() { PI_BIN="$stub" env -u PI_SUBAGENTS_VERSION -u AI_GATEWAY_API_KEY bash "
 mode() { python3 -I -c 'import os, sys; print(oct(os.stat(sys.argv[1]).st_mode & 0o777))' "$1"; }
 
 agent="$sandbox/agent"; mkdir -p "$agent/extensions/subagent"
-echo '{"defaultProvider":"openai-codex","defaultModel":"m","packages":["npm:pi-subagents@0.80.0"]}' > "$agent/settings.json"
+echo '{"defaultProvider":"openai-codex","defaultModel":"m","packages":["npm:pi-subagents-companion@1.2.0","npm:pi-subagents@0.80.0"]}' > "$agent/settings.json"
 echo '{"parallel":{"timeoutMs":5},"agentOverrides":{"x":1}}' > "$agent/extensions/subagent/config.json"
 chmod 644 "$agent/extensions/subagent/config.json"
 rel_res=$(python3 -I -c 'import os, sys; print(os.path.relpath(sys.argv[1], sys.argv[2]))' "$res" "$agent")
 # under umask 077 a fresh file would be 0600, so 0644 afterwards proves the existing mode was kept
 (umask 077; inst --agent-dir "$agent" "$res") > "$sandbox/install.out" 2>&1
-check "the installer replaces another pi-subagents pin and adds the kru package" 'jq -e --arg r "$rel_res" ".packages == [\"npm:pi-subagents@0.90.0\", \$r]" "$agent/settings.json" >/dev/null' "$(cat "$sandbox/install.out")"
+check "the installer replaces another pi-subagents pin, keeps a look-alike package and adds the kru package" 'jq -e --arg r "$rel_res" ".packages == [\"npm:pi-subagents-companion@1.2.0\", \"npm:pi-subagents@0.90.0\", \$r]" "$agent/settings.json" >/dev/null' "$(cat "$sandbox/install.out")"
 check "the installer leaves the default provider and model alone" 'jq -e ".defaultProvider == \"openai-codex\" and .defaultModel == \"m\"" "$agent/settings.json" >/dev/null'
 check "the installer merges dispatch caps of two and schedules off into the existing config" '
   jq -e ".parallel.concurrency == 2 and .parallel.timeoutMs == 5 and .agentOverrides.x == 1 and .globalConcurrencyLimit == 2 and .maxActiveAsyncRunsPerSession == 2 and .scheduledRuns.enabled == false" "$agent/extensions/subagent/config.json" >/dev/null \
@@ -330,6 +385,14 @@ check "the installer writes through a symlinked config.json and keeps the link" 
 : > "$STUB_LOG"
 (cd "$sandbox" && inst --agent-dir agent-rel "$res" >/dev/null 2>&1 && : > "$STUB_LOG" && inst --agent-dir agent-rel "$res" >/dev/null 2>&1)
 check "a rerun with a relative agent dir installs nothing twice" '[ -f "$sandbox/agent-rel/settings.json" ] && ! grep -qE "install|remove" "$STUB_LOG"'
+
+agent6="$sandbox/agent6"; mkdir -p "$agent6/extensions/subagent"
+echo '{"parallel": {},}' > "$agent6/extensions/subagent/config.json"
+: > "$STUB_LOG"
+inst --agent-dir "$agent6" "$res" > "$sandbox/install6.out" 2>&1; i6=$?
+check "a config.json that is not JSON stops the install before Pi changes anything" '
+  [ "$i6" = 1 ] && grep -q "not readable JSON" "$sandbox/install6.out" && ! grep -q Traceback "$sandbox/install6.out" \
+  && [ ! -s "$STUB_LOG" ] && [ ! -e "$agent6/settings.json" ]' "$(cat "$sandbox/install6.out")"
 
 agent2="$sandbox/agent2"; mkdir -p "$agent2"
 echo '{"vercel-ai-gateway":{}}' > "$agent2/auth.json"
@@ -369,6 +432,10 @@ check "with no models the probe sends one prompt to each roster model, with the 
   [ "$(wc -l < "$sandbox/probe-all.out" | tr -d " ")" = "$(jq ".roster | length" "$root/pi/models.json")" ] \
   && for m in $(jq -r ".roster[]" "$root/pi/models.json"); do grep -q "^$m " "$sandbox/probe-all.out" || exit 1; done \
   && ! grep -v -- "--no-extensions --no-skills --no-context-files" "$STUB_LOG" | grep -q .' "$(cat "$sandbox/probe-all.out")"
+: > "$STUB_LOG"
+(cd "$sandbox" && PI_BIN=./pi-probe bash "$probe" --agent-dir agent zai/glm-5.3) > "$sandbox/probe-rel.out" 2>&1; prr=$?
+check "the probe takes a relative PI_BIN and agent dir from where it was run" '
+  [ "$prr" = 0 ] && grep -q -- "--agent-dir $agent " "$STUB_LOG"' "$(cat "$sandbox/probe-rel.out")"
 check "the probe rejects --agent-dir without a path and unknown flags" '
   PI_BIN="$pstub" bash "$probe" --agent-dir >/dev/null 2>&1; a=$?
   PI_BIN="$pstub" bash "$probe" --bogus >/dev/null 2>&1; b=$?

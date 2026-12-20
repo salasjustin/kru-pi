@@ -37,6 +37,19 @@ pi=$(command -v -- "${PI_BIN:-pi}" || true)
 # absolute, so the stored relative package path resolves the same way Pi resolves it
 mkdir -p -- "$agent_dir"
 agent_dir=$(cd -- "$agent_dir" && pwd)
+cfg="$agent_dir/extensions/subagent/config.json"
+# a config.json the merge below cannot read stops the install before Pi changes anything
+python3 -I - "$cfg" <<'PY' || exit 1
+import json, sys
+try:
+    c = json.load(open(sys.argv[1]))
+except FileNotFoundError:
+    sys.exit(0)
+except (OSError, ValueError) as e:
+    sys.exit(f"install-pi: {sys.argv[1]}: not readable JSON ({e}); fix or remove it. nothing was installed")
+if not isinstance(c, dict):
+    sys.exit(f"install-pi: {sys.argv[1]}: not a JSON object; fix or remove it. nothing was installed")
+PY
 
 # the package list as Pi resolves it, so a rerun installs nothing twice
 listed() { python3 -I - "$agent_dir/settings.json" "$1" <<'PY'
@@ -67,7 +80,7 @@ try: s = json.load(open(sys.argv[1]))
 except FileNotFoundError: sys.exit(0)
 for p in s.get("packages", []):
     src = p if isinstance(p, str) else p.get("source", "")
-    if src.startswith("npm:pi-subagents"): print(src)
+    if src == "npm:pi-subagents" or src.startswith("npm:pi-subagents@"): print(src)
 PY
 )
   for o in $old; do "$pi" --agent-dir "$agent_dir" remove "$o"; done
@@ -77,7 +90,6 @@ if listed "$pkg"; then echo "kru package: already listed at $pkg (Pi reads it in
 else "$pi" --agent-dir "$agent_dir" install "$pkg"; fi
 
 # dispatch limits: at most two seats at once, and no schedules (timed work belongs to the host)
-cfg="$agent_dir/extensions/subagent/config.json"
 mkdir -p "$(dirname "$cfg")"
 python3 -I - "$cfg" <<'PY'
 import json, os, sys, tempfile

@@ -16,12 +16,15 @@ case ${1:-} in
   -h|--help) usage; exit 0 ;;
   --agent-dir)
     [ -n "${2:-}" ] || { echo "probe-pi-models.sh: --agent-dir needs a path" >&2; exit 64; }
-    agent=(--agent-dir "$2"); shift 2 ;;
+    [ -d "$2" ] || { echo "probe-pi-models.sh: --agent-dir $2 is not a directory" >&2; exit 64; }
+    # absolute: each probe runs Pi from a temp dir
+    agent=(--agent-dir "$(cd -- "$2" && pwd)"); shift 2 ;;
 esac
 for m in "$@"; do
   case $m in -*) echo "probe-pi-models.sh: unknown option $m" >&2; usage 2; exit 64 ;; esac
 done
-command -v "$pi" >/dev/null || { echo "probe-pi-models.sh: no Pi binary ($pi)" >&2; exit 1; }
+pi=$(command -v -- "$pi") || { echo "probe-pi-models.sh: no Pi binary (${PI_BIN:-pi})" >&2; exit 1; }
+case $pi in /*) ;; *) pi=$PWD/$pi ;; esac   # a relative PI_BIN, made absolute for the temp dir
 command -v jq >/dev/null || { echo "probe-pi-models.sh: needs jq" >&2; exit 1; }
 provider=$(jq -er .provider "$root/pi/models.json") || { echo "probe-pi-models.sh: pi/models.json has no provider" >&2; exit 1; }
 models=("$@")
