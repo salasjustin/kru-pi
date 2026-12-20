@@ -135,7 +135,8 @@ PY
 sub="npm:pi-subagents@$PI_SUBAGENTS_VERSION"
 # Pi matches packages by name: `pi remove` of one pi-subagents pin removes them all. with several
 # pins Pi loads the first and keeps only that version on disk, so the first is kept and the rest
-# dropped here; `pi install` of the wanted pin then replaces it in place if it is older
+# dropped here; `pi install` of the wanted pin then replaces it in place whenever it differs, a
+# newer one included: the seats are built for this version
 python3 -I - "$agent_dir/settings.json" <<'PY' | write_json "$agent_dir/settings.json" \
   "the dispatch limits were written; nothing else was installed" "pi-subagents: extra pins dropped" || exit 1
 import json, os, re, sys

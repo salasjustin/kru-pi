@@ -509,6 +509,20 @@ if [ "$(id -u)" != 0 ]; then
     && [ ! -s "$STUB_LOG" ] && jq -e ".packages == []" "$sandbox/agent-ro/settings.json" >/dev/null' "$(cat "$sandbox/ro.out")"
   chmod 755 "$sandbox/ro"
 fi
+if [ "$(id -u)" != 0 ]; then
+  # settings.json in a directory it may not write: the limits are merged, then the install stops before Pi runs
+  rm -rf "$sandbox/agent-rs"; mkdir -p "$sandbox/agent-rs/extensions/subagent"
+  echo '{"packages":["npm:pi-subagents@0.80.0","npm:pi-subagents@0.90.0"]}' > "$sandbox/agent-rs/settings.json"
+  cp "$sandbox/agent-rs/settings.json" "$sandbox/rs.before"; chmod 555 "$sandbox/agent-rs"
+  : > "$STUB_LOG"
+  inst --agent-dir "$sandbox/agent-rs" "$res" > "$sandbox/rs.out" 2>&1; rsrc=$?
+  check "a settings.json it cannot rewrite stops the install before Pi runs and says the limits were written" '
+    [ "$rsrc" = 1 ] && grep -qF "cannot write $sandbox/agent-rs/settings.json" "$sandbox/rs.out" \
+    && grep -qF "; the dispatch limits were written; nothing else was installed" "$sandbox/rs.out" && ! grep -q Traceback "$sandbox/rs.out" \
+    && [ ! -s "$STUB_LOG" ] && cmp -s "$sandbox/agent-rs/settings.json" "$sandbox/rs.before" \
+    && jq -e ".globalConcurrencyLimit == 2" "$sandbox/agent-rs/extensions/subagent/config.json" >/dev/null' "$(cat "$sandbox/rs.out")"
+  chmod 755 "$sandbox/agent-rs"
+fi
 printf '#!/bin/bash\necho "$*" >> "$STUB_LOG"\n' > "$sandbox/pi-lazy"; chmod +x "$sandbox/pi-lazy"
 PI_BIN="$sandbox/pi-lazy" bash "$install" --agent-dir "$sandbox/agent-lazy" "$res" > "$sandbox/lazy.out" 2>&1; lzrc=$?
 check "a Pi that says installed but saves nothing fails the install" '
@@ -534,8 +548,10 @@ for pins in '"npm:pi-subagents"' '"npm:pi-subagents@0.80.0","npm:pi-subagents@0.
     '"npm:pi-subagents@0.90.0"'*)
       check "a wanted pin listed first is kept without a download when settings list $pins" '! grep -q "install npm:" "$STUB_LOG"' ;;
     *) # Pi loads the first pin and keeps only its version on disk, so the wanted one is downloaded
-      check "an older first pin is replaced by a download when settings list $pins" 'grep -q "install npm:pi-subagents@0.90.0" "$STUB_LOG"' ;;
+      check "a first pin of another version is replaced by a download when settings list $pins" 'grep -q "install npm:pi-subagents@0.90.0" "$STUB_LOG"' ;;
   esac
+  check "the installer reports dropped pins only when it drops one: $pins" '
+    case $pins in *,*) grep -qx "pi-subagents: extra pins dropped" "$sandbox/pin.out" ;; *) ! grep -q "extra pins dropped" "$sandbox/pin.out" ;; esac' "$(cat "$sandbox/pin.out")"
 done
 pinlist() {  # pinlist <name> <packages json> <jq test on the result>
   rm -rf "$sandbox/agent-pl"; mkdir -p "$sandbox/agent-pl"
