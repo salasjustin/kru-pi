@@ -1,0 +1,66 @@
+{
+  "provider": "vercel-ai-gateway",
+  "roster": [
+    "zai/glm-5.3",
+    "zai/glm-5.3-flash",
+    "moonshotai/kimi-k3",
+    "moonshotai/kimi-k3.1-pro",
+    "deepseek/deepseek-v4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1017",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "amazon/ergo-1.0"
+  ],
+  "prose": {
+    "fable": "moonshotai/kimi-k3.1-pro",
+    "opus": "moonshotai/kimi-k3.1-pro",
+    "sonnet": "deepseek/deepseek-v4.1-flash-1214",
+    "haiku": "zai/glm-5.3-flash"
+  },
+  "seats": {
+    "planner": "moonshotai/kimi-k3.1-pro",
+    "architecture-reviewer": "moonshotai/kimi-k3.1-pro",
+    "code-reviewer": "moonshotai/kimi-k3.1-pro",
+    "ux-auditor": "moonshotai/kimi-k3.1-pro",
+    "react-ui-builder": "moonshotai/kimi-k3.1-pro",
+    "svelte-ui-builder": "moonshotai/kimi-k3.1-pro",
+    "hono-ui-builder": "moonshotai/kimi-k3.1-pro",
+    "motion-designer": "moonshotai/kimi-k3.1-pro",
+    "web-components-builder": "moonshotai/kimi-k3.1-pro",
+
+    "better-auth-specialist": "zai/glm-5.3",
+    "chariot-specialist": "zai/glm-5.3",
+    "cloudflare-builder": "zai/glm-5.3",
+    "express-builder": "zai/glm-5.3",
+    "extension-builder": "zai/glm-5.3",
+    "fly-platform-engineer": "zai/glm-5.3",
+    "go-fullstack-builder": "zai/glm-5.3",
+    "hono-builder": "zai/glm-5.3",
+    "nextjs-builder": "zai/glm-5.3",
+    "node-developer": "zai/glm-5.3",
+    "nowpayments-specialist": "zai/glm-5.3",
+    "paypal-specialist": "zai/glm-5.3",
+    "postgres-architect": "zai/glm-5.3",
+    "python-developer": "zai/glm-5.3",
+    "quickbooks-specialist": "zai/glm-5.3",
+    "react-router-builder": "zai/glm-5.3",
+    "sanity-builder": "zai/glm-5.3",
+    "sqlite-architect": "zai/glm-5.3",
+    "stripe-specialist": "zai/glm-5.3",
+    "sveltekit-builder": "zai/glm-5.3",
+    "tanstack-start-builder": "zai/glm-5.3",
+    "turso-specialist": "zai/glm-5.3",
+    "vercel-platform-engineer": "zai/glm-5.3",
+    "zapier-specialist": "zai/glm-5.3",
+    "zig-developer": "zai/glm-5.3",
+
+    "test-writer": "deepseek/deepseek-v4.1-flash-1214",
+    "toolchain-engineer": "deepseek/deepseek-v4.1-flash-1214",
+    "vercel-perf-optimizer": "deepseek/deepseek-v4.1-flash-1214",
+    "visual-reviewer": "deepseek/deepseek-v4.1-flash-1214",
+    "accessibility-reviewer": "deepseek/deepseek-v4.1-flash-1214",
+
+    "conversion-copywriter": "amazon/ergo-1.0",
+
+    "dispatch-auditor": "zai/glm-5.3-flash"
+  }
+}
