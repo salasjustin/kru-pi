@@ -7,7 +7,8 @@
 #     package-dir   a tree built by build-pi.sh (ideally with --root <package-dir>); installed in place
 # what it changes, and nothing else:
 #   - settings.json `packages`: adds npm:pi-subagents@<PI_SUBAGENTS_VERSION> and <package-dir>
-#     through `pi install`. defaultProvider, defaultModel and every other key stay as they are
+#     through `pi install`, after dropping any extra pi-subagents pin. defaultProvider,
+#     defaultModel and every other key stay as they are
 #   - extensions/subagent/config.json: merges the dispatch limits below into what is there
 # it never writes auth.json. it reports whether the seats' provider (vercel-ai-gateway, read from the
 # built seats) has a credential (an auth.json entry or AI_GATEWAY_API_KEY) and exits 0 either way.
@@ -17,7 +18,7 @@ set -euo pipefail
 unset CDPATH                          # an exported CDPATH makes cd print, and $(cd …) capture it
 PI_SUBAGENTS_VERSION=${PI_SUBAGENTS_VERSION:-0.90.0}
 agent_dir=${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}
-usage() { sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//' >&"${1:-1}"; }
+usage() { sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//' >&"${1:-1}"; }
 while [ $# -gt 0 ]; do
   case $1 in
     --agent-dir) [ $# -ge 2 ] || { usage 2; exit 64; }; agent_dir=$2; shift 2 ;;
@@ -39,7 +40,8 @@ mkdir -p -- "$agent_dir"
 agent_dir=$(cd -- "$agent_dir" && pwd)
 cfg="$agent_dir/extensions/subagent/config.json"
 # a settings.json or config.json this script cannot merge into stops the install before Pi changes
-# anything: Pi itself only warns about a broken settings.json, says Installed and saves nothing
+# anything: Pi itself only warns about a broken settings.json, says Installed and saves nothing.
+# utf-8-sig everywhere: Pi accepts a settings file that starts with a byte order mark
 python3 -I - "$agent_dir/settings.json" "$cfg" <<'PY' || exit 1
 import json, os, sys
 def stop(path, why):
@@ -48,30 +50,76 @@ for path, objects in ((sys.argv[1], ()), (sys.argv[2], ("parallel", "scheduledRu
     if os.path.islink(path) and not os.path.isdir(os.path.dirname(os.path.realpath(path))):
         stop(path, "a symlink into a directory that does not exist")
     try:
-        c = json.load(open(path))
+        c = json.load(open(path, encoding="utf-8-sig"))
     except FileNotFoundError:
         continue
     except (OSError, ValueError) as e:
         stop(path, f"not readable JSON ({e})")
     if not isinstance(c, dict):
         stop(path, "not a JSON object")
-    if not isinstance(c.get("packages", []), list):
+    pk = c.get("packages", [])
+    if not isinstance(pk, list):
         stop(path, "packages is not a list")
+    if not all(isinstance(p, str) or isinstance(p, dict) and isinstance(p.get("source"), str) for p in pk):
+        stop(path, "a packages entry is neither a source string nor an object with one")
     for k in objects:
         if k in c and not isinstance(c[k], dict):
             stop(path, f"{k} is not an object")
 PY
 
+# write a JSON file in place: through a symlink to the file it points at, keeping its mode, or
+# taking the umask for a new file. a write it cannot make stops in one line
+# (the script goes in -c: stdin carries the new content)
+IFS= read -r -d '' write_py <<'PY' || true
+import json, os, sys, tempfile
+path, what = os.path.realpath(sys.argv[1]), sys.argv[2]
+data = sys.stdin.read()
+if not data:
+    sys.exit(0)                         # nothing to change
+try:
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    try:
+        mode = os.stat(path).st_mode & 0o777
+    except FileNotFoundError:
+        um = os.umask(0); os.umask(um)
+        mode = 0o666 & ~um
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path))
+    with os.fdopen(fd, "w") as f:
+        f.write(data)
+    os.chmod(tmp, mode)
+    os.replace(tmp, path)
+except OSError as e:
+    sys.exit(f"install-pi: cannot write {path} ({e}); {what}")
+PY
+write_json() { python3 -I -c "$write_py" "$@"; }
+
+# dispatch limits: at most two seats at once, and no schedules (timed work belongs to the host).
+# merged before any Pi call, so a config it cannot write stops the install with Pi untouched
+python3 -I - "$cfg" <<'PY' | write_json "$cfg" "nothing was installed" || exit 1
+import json, os, sys
+try:
+    cfg = json.load(open(os.path.realpath(sys.argv[1]), encoding="utf-8-sig"))
+except FileNotFoundError:
+    cfg = {}
+cfg.setdefault("parallel", {})
+cfg["parallel"]["concurrency"] = 2
+cfg["globalConcurrencyLimit"] = 2
+cfg["maxActiveAsyncRunsPerSession"] = 2
+cfg.setdefault("scheduledRuns", {})["enabled"] = False
+print(json.dumps(cfg, indent=2))
+PY
+echo "pi-subagents limits: 2 parallel, 2 active async runs, schedules off ($cfg)"
+
 # the package list as Pi resolves it, so a rerun installs nothing twice
 listed() { python3 -I - "$agent_dir/settings.json" "$1" <<'PY'
 import json, os, sys
 try:
-    s = json.load(open(sys.argv[1]))
+    s = json.load(open(sys.argv[1], encoding="utf-8-sig"))
 except FileNotFoundError:
     sys.exit(1)
 want, base = sys.argv[2], os.path.dirname(sys.argv[1])
 for p in s.get("packages", []):
-    src = p if isinstance(p, str) else p.get("source", "")
+    src = p if isinstance(p, str) else p["source"]
     # Pi stores a local path relative to the settings file
     if not src.startswith(("npm:", "git:", "http")) and src:
         src = os.path.normpath(os.path.join(base, os.path.expanduser(src)))
@@ -82,50 +130,33 @@ PY
 }
 
 sub="npm:pi-subagents@$PI_SUBAGENTS_VERSION"
-# any other pi-subagents pin would load twice; remove it, even when the wanted pin is already there
-old=$(python3 -I - "$agent_dir/settings.json" "$sub" <<'PY'
-import json, sys
-try: s = json.load(open(sys.argv[1]))
-except FileNotFoundError: sys.exit(0)
-for p in s.get("packages", []):
-    src = p if isinstance(p, str) else p.get("source", "")
-    if (src == "npm:pi-subagents" or src.startswith("npm:pi-subagents@")) and src != sys.argv[2]: print(src)
+# Pi matches packages by name: `pi remove` of one pi-subagents pin removes them all, and `pi install`
+# of the wanted pin replaces a listed one in place. so extra pins are dropped here, keeping the wanted
+# pin if it is listed (no download needed) or else the first, which the install below then replaces
+python3 -I - "$agent_dir/settings.json" "$sub" <<'PY' | write_json "$agent_dir/settings.json" "nothing was installed" || exit 1
+import json, os, sys
+try:
+    s = json.load(open(os.path.realpath(sys.argv[1]), encoding="utf-8-sig"))
+except FileNotFoundError:
+    sys.exit(0)
+src = lambda p: p if isinstance(p, str) else p["source"]
+ours = lambda p: src(p) == "npm:pi-subagents" or src(p).startswith("npm:pi-subagents@")
+pins = [p for p in s.get("packages", []) if ours(p)]
+if len(pins) < 2:
+    sys.exit(0)
+keep = next((p for p in pins if src(p) == sys.argv[2]), pins[0])
+s["packages"] = [p for p in s["packages"] if not ours(p) or p is keep]
+print(json.dumps(s, indent=2))
+print(f"pi-subagents: kept {src(keep)}, dropped {len(pins) - 1} other pin(s)", file=sys.stderr)
 PY
-)
-for o in $old; do "$pi" --agent-dir "$agent_dir" remove "$o"; done
 # Pi can report Installed without saving settings.json, so each install is read back
 add() {
   if listed "$1"; then echo "$2: already installed"; return; fi
-  "$pi" --agent-dir "$agent_dir" install "$1"
+  "$pi" --agent-dir "$agent_dir" install "$1" || { echo "install-pi: pi install $1 failed" >&2; exit 1; }
   listed "$1" || { echo "install-pi: Pi did not add $1 to $agent_dir/settings.json" >&2; exit 1; }
 }
 add "$sub" "pi-subagents $PI_SUBAGENTS_VERSION"
 add "$pkg" "kru package at $pkg"
-
-# dispatch limits: at most two seats at once, and no schedules (timed work belongs to the host)
-mkdir -p "$(dirname "$cfg")"
-python3 -I - "$cfg" <<'PY'
-import json, os, sys, tempfile
-# follow a symlinked config (a dotfiles checkout) and write the file it points at
-path = os.path.realpath(sys.argv[1])
-try:
-    cfg = json.load(open(path))
-    mode = os.stat(path).st_mode & 0o777
-except FileNotFoundError:
-    um = os.umask(0); os.umask(um)
-    cfg, mode = {}, 0o666 & ~um
-cfg.setdefault("parallel", {})
-cfg["parallel"]["concurrency"] = 2
-cfg["globalConcurrencyLimit"] = 2
-cfg["maxActiveAsyncRunsPerSession"] = 2
-cfg.setdefault("scheduledRuns", {})["enabled"] = False
-fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path))
-with os.fdopen(fd, "w") as f:
-    json.dump(cfg, f, indent=2); f.write("\n")
-os.chmod(tmp, mode)
-os.replace(tmp, path)
-print(f"pi-subagents limits: 2 parallel, 2 active async runs, schedules off ({path})")
-PY
 
 # the seats' provider, read from the built seats so it follows pi/models.json
 provider=$(sed -n 's#^model: \([^/]*\)/.*#\1#p' "$pkg"/agents/*.md | sort -u | head -1)

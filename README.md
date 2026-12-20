@@ -23,7 +23,7 @@ bash scripts/build-pi.sh --root "$tree" "$tree"
 bash scripts/install-pi.sh "$tree"
 ```
 
-`install-pi.sh` runs `pi install npm:pi-subagents@0.90.0`, then `pi install <the built tree>`, and caps pi-subagents at two seats running at once. Pi loads the tree in place, so rebuilding into the same folder updates the install. The installer never changes your default model and never writes `auth.json`.
+`install-pi.sh` caps pi-subagents at two seats running at once, then runs `pi install npm:pi-subagents@0.90.0` and `pi install <the built tree>`. Pi loads the tree in place, so rebuilding into the same folder updates the install. The installer never changes your default model and never writes `auth.json`.
 
 Give Pi the gateway key once, as the `vercel-ai-gateway` provider (Pi's provider docs cover `auth.json` and `/login`). Without a key, the skills load and every seat run fails with an authentication error.
 

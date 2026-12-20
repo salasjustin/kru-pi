@@ -561,7 +561,9 @@ def check(out):
             fail(f"{rel}: CLAUDE_PLUGIN_ROOT left")
         for mm in re.finditer(re.escape(root) + r"/([A-Za-z0-9_./-]+)", text):
             path = mm.group(1).rstrip(".,")
-            if path and not (out / path).exists():
+            # resolved, so a `..` or a second slash cannot point the check outside the package
+            target = (out / path.lstrip("/")).resolve()
+            if path and (path.startswith("/") or not target.is_relative_to(out.resolve()) or not target.exists()):
                 fail(f"{rel}: {root}/{path} is not in the package"); break
         if f.suffix != ".md":
             continue

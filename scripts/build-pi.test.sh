@@ -69,6 +69,11 @@ check "a --root tree passes its own check" 'bash "$build" --check "$res" >/dev/n
 rm -rf "$sandbox/resbad"; cp -R "$res" "$sandbox/resbad"; printf '\nRun /opt/kru-pi/hooks/nope.sh.\n' >> "$sandbox/resbad/ROSTER.md"
 check "the check catches a --root path the package does not ship" '
   ! bash "$build" --check "$sandbox/resbad" 2> "$sandbox/resbad.err" && grep -qF "/opt/kru-pi/hooks/nope.sh is not in the package" "$sandbox/resbad.err"'
+for esc in '/opt/kru-pi/../res/ROSTER.md' '/opt/kru-pi//etc/passwd'; do
+  rm -rf "$sandbox/resesc"; cp -R "$res" "$sandbox/resesc"; printf '\nSee %s.\n' "$esc" >> "$sandbox/resesc/ROSTER.md"
+  check "the check refuses a --root path that leaves the package: $esc" '
+    ! bash "$build" --check "$sandbox/resesc" 2> "$sandbox/resesc.err" && grep -qF "$esc is not in the package" "$sandbox/resesc.err"' "$(cat "$sandbox/resesc.err")"
+done
 check "--root needs an absolute path" 'bash "$build" --root rel "$sandbox/x" >/dev/null 2>&1; [ $? = 64 ]'
 check "the built tree is readable by others under a usual umask" '(umask 022; bash "$build" "$sandbox/modes" >/dev/null 2>&1) && [ -n "$(find "$sandbox/modes" -maxdepth 0 -perm -005)" ]'
 
@@ -96,6 +101,18 @@ cp -R "$out" "$sandbox/nomark"; rm "$sandbox/nomark/.kru-pi-build"
 check "live-check refuses a tree with skills but no build marker" '
   PI_BIN="$sandbox/bin/pi-rpc" bash "$build" --live-check "$sandbox/nomark" 2>&1 | grep -q "is not a kru-pi build"'
 printf '#!/nonexistent/interpreter\n' > "$sandbox/bin/pi-broken"; chmod +x "$sandbox/bin/pi-broken"
+# a stub Pi that lists every skill of the tree it is given, so --verify can pass end to end
+cat > "$sandbox/bin/pi-all" <<'SH'
+#!/bin/bash
+while [ $# -gt 0 ]; do [ "$1" = -e ] && dir=$2; shift; done
+python3 -I -c 'import json, pathlib, sys
+cmds = [{"name": "skill:kru:" + p.parent.name, "source": "skill"} for p in pathlib.Path(sys.argv[1]).glob("skills/*/SKILL.md")]
+print(json.dumps({"type": "response", "command": "get_commands", "success": True, "data": {"commands": cmds}}))' "$dir"
+SH
+chmod +x "$sandbox/bin/pi-all"
+PI_BIN="$sandbox/bin/pi-all" bash "$build" --verify > "$sandbox/verify.out" 2>&1; vrc=$?
+check "--verify builds, checks and live-checks both trees" '
+  [ "$vrc" = 0 ] && [ "$(grep -c "^check ok" "$sandbox/verify.out")" = 2 ] && [ "$(grep -c "^live-check ok" "$sandbox/verify.out")" = 2 ]' "$(cat "$sandbox/verify.out")"
 check "live-check names a Pi it cannot start" '
   PI_BIN="$sandbox/bin/pi-broken" bash "$build" --live-check "$out" > "$sandbox/livebrk.out" 2>&1; [ $? = 1 ] && grep -q "could not run" "$sandbox/livebrk.out" && ! grep -q Traceback "$sandbox/livebrk.out"' "$(cat "$sandbox/livebrk.out" 2>/dev/null)"
 # an exported CDPATH that holds a scripts/ dir would send the script's own cd elsewhere
@@ -366,14 +383,26 @@ case $1 in
   install|remove) python3 -I - "$dir/settings.json" "$1" "$2" <<'PY'
 import json, os, sys
 p, verb, src = sys.argv[1:]
-try: s = json.load(open(p))
+try: s = json.load(open(p, encoding="utf-8-sig"))
 except FileNotFoundError: s = {}
 pk = s.setdefault("packages", [])
+# Pi matches an npm package by name: remove drops every pin of it, install replaces one in place
+def name(x):
+    x = x if isinstance(x, str) else x["source"]
+    if not x.startswith("npm:"):
+        return x
+    x = x[4:]
+    return "@" + x[1:].split("@")[0] if x.startswith("@") else x.split("@")[0]
 if verb == "remove":
-    s["packages"] = [x for x in pk if x != src]
+    s["packages"] = [x for x in pk if name(x) != name(src)]
 else:
     # Pi stores a local path relative to the settings file
-    pk.append(src if src.startswith("npm:") else os.path.relpath(src, os.path.dirname(p)))
+    new = src if src.startswith("npm:") else os.path.relpath(src, os.path.dirname(p))
+    hit = [i for i, x in enumerate(pk) if src.startswith("npm:") and name(x) == name(src)]
+    if hit:
+        pk[hit[0]] = new
+    else:
+        pk.append(new)
 json.dump(s, open(p, "w"))
 PY
   ;;
@@ -435,22 +464,72 @@ unmergeable "a config.json that is not an object" extensions/subagent/config.jso
 unmergeable "a config.json whose parallel is not an object" extensions/subagent/config.json '{"parallel": null}' "parallel is not an object"
 unmergeable "a settings.json that is not JSON" settings.json '{"defaultProvider":"x",' "not readable JSON"
 unmergeable "a settings.json that is not an object" settings.json '[]' "not a JSON object"
+unmergeable "a settings.json whose packages is not a list" settings.json '{"packages":{"npm:x":1}}' "packages is not a list"
+unmergeable "a settings.json with a packages entry that is a list" settings.json '{"packages":["npm:pi-subagents@0.90.0",["oops"]]}' "a packages entry is neither"
+unmergeable "a settings.json with a packages entry whose source is null" settings.json '{"packages":[{"source":null}]}' "a packages entry is neither"
+unmergeable "a config.json whose scheduledRuns is not an object" extensions/subagent/config.json '{"scheduledRuns": true}' "scheduledRuns is not an object"
+unmergeable "a config.json whose parallel is a list" extensions/subagent/config.json '{"parallel": []}' "parallel is not an object"
 rm -rf "$sandbox/agent-dl"; mkdir -p "$sandbox/agent-dl/extensions/subagent"
 ln -s "$sandbox/no-such-dir/config.json" "$sandbox/agent-dl/extensions/subagent/config.json"
 : > "$STUB_LOG"
 inst --agent-dir "$sandbox/agent-dl" "$res" > "$sandbox/dl.out" 2>&1; dlrc=$?
 check "a dangling config.json symlink stops the install before Pi runs" '
   [ "$dlrc" = 1 ] && grep -q "does not exist" "$sandbox/dl.out" && [ ! -s "$STUB_LOG" ]' "$(cat "$sandbox/dl.out")"
+rm -rf "$sandbox/agent-dls"; mkdir -p "$sandbox/agent-dls"
+ln -s "$sandbox/no-such-dir/settings.json" "$sandbox/agent-dls/settings.json"
+: > "$STUB_LOG"
+inst --agent-dir "$sandbox/agent-dls" "$res" > "$sandbox/dls.out" 2>&1; dlsrc=$?
+check "a dangling settings.json symlink stops the install before Pi runs" '
+  [ "$dlsrc" = 1 ] && grep -q "settings.json: a symlink into a directory that does not exist" "$sandbox/dls.out" && [ ! -s "$STUB_LOG" ]' "$(cat "$sandbox/dls.out")"
+# a dangling link to the extension's directory is followed, as a dotfiles checkout would want
+rm -rf "$sandbox/agent-dd" "$sandbox/dd-target"; mkdir -p "$sandbox/agent-dd/extensions"
+ln -s "$sandbox/dd-target/subagent" "$sandbox/agent-dd/extensions/subagent"
+inst --agent-dir "$sandbox/agent-dd" "$res" > "$sandbox/dd.out" 2>&1; ddrc=$?
+check "a dangling link to the extension directory gets the config written where it points" '
+  [ "$ddrc" = 0 ] && jq -e ".globalConcurrencyLimit == 2" "$sandbox/dd-target/subagent/config.json" >/dev/null' "$(cat "$sandbox/dd.out")"
+printf '\xef\xbb\xbf{"packages":["npm:pi-subagents@0.90.0"]}' > "$sandbox/bom.json"
+rm -rf "$sandbox/agent-bom"; mkdir -p "$sandbox/agent-bom"; cp "$sandbox/bom.json" "$sandbox/agent-bom/settings.json"
+: > "$STUB_LOG"
+inst --agent-dir "$sandbox/agent-bom" "$res" > "$sandbox/bom.out" 2>&1; bomrc=$?
+check "a settings.json with a byte order mark is read like Pi reads it" '
+  [ "$bomrc" = 0 ] && ! grep -q "install npm:" "$STUB_LOG" && grep -q "pi-subagents 0.90.0: already installed" "$sandbox/bom.out"' "$(cat "$sandbox/bom.out")"
+if [ "$(id -u)" != 0 ]; then
+  # a config.json linked into a directory it may not write: stopped before Pi runs, settings untouched
+  rm -rf "$sandbox/agent-ro" "$sandbox/ro"; mkdir -p "$sandbox/ro" "$sandbox/agent-ro/extensions/subagent"
+  echo '{"parallel":{}}' > "$sandbox/ro/config.json"; chmod 555 "$sandbox/ro"
+  ln -s "$sandbox/ro/config.json" "$sandbox/agent-ro/extensions/subagent/config.json"
+  echo '{"packages":[]}' > "$sandbox/agent-ro/settings.json"
+  : > "$STUB_LOG"
+  inst --agent-dir "$sandbox/agent-ro" "$res" > "$sandbox/ro.out" 2>&1; rorc=$?
+  check "a config.json it cannot write stops the install before Pi runs, in one line" '
+    [ "$rorc" = 1 ] && grep -q "cannot write $sandbox/ro/config.json" "$sandbox/ro.out" && ! grep -q Traceback "$sandbox/ro.out" \
+    && [ ! -s "$STUB_LOG" ] && jq -e ".packages == []" "$sandbox/agent-ro/settings.json" >/dev/null' "$(cat "$sandbox/ro.out")"
+  chmod 755 "$sandbox/ro"
+fi
 printf '#!/bin/bash\necho "$*" >> "$STUB_LOG"\n' > "$sandbox/pi-lazy"; chmod +x "$sandbox/pi-lazy"
 PI_BIN="$sandbox/pi-lazy" bash "$install" --agent-dir "$sandbox/agent-lazy" "$res" > "$sandbox/lazy.out" 2>&1; lzrc=$?
 check "a Pi that says installed but saves nothing fails the install" '
   [ "$lzrc" = 1 ] && grep -q "Pi did not add npm:pi-subagents@0.90.0" "$sandbox/lazy.out"' "$(cat "$sandbox/lazy.out")"
-for pins in '"npm:pi-subagents"' '"npm:pi-subagents@0.80.0","npm:pi-subagents@0.90.0"'; do
+sed 's/^  install|remove)/  install|remove) [ "$1" = install ] \&\& [ "${2#npm:}" = "$2" ] \&\& exit 0;/' "$stub" > "$sandbox/pi-npmonly"; chmod +x "$sandbox/pi-npmonly"
+PI_BIN="$sandbox/pi-npmonly" bash "$install" --agent-dir "$sandbox/agent-npmonly" "$res" > "$sandbox/npmonly.out" 2>&1; nprc=$?
+check "a Pi that saves the npm pin but not the kru package fails the install" '
+  [ "$nprc" = 1 ] && grep -qF "Pi did not add $res" "$sandbox/npmonly.out"' "$(cat "$sandbox/npmonly.out")"
+printf '#!/bin/bash\necho "$*" >> "$STUB_LOG"\nexit 3\n' > "$sandbox/pi-fail"; chmod +x "$sandbox/pi-fail"
+PI_BIN="$sandbox/pi-fail" bash "$install" --agent-dir "$sandbox/agent-fail" "$res" > "$sandbox/fail.out" 2>&1; flrc=$?
+check "a failing pi install exits 1 and names the package" '
+  [ "$flrc" = 1 ] && grep -qF "pi install npm:pi-subagents@0.90.0 failed" "$sandbox/fail.out"' "$(cat "$sandbox/fail.out")"
+# the stub, like Pi, removes every pin of a name at once, so a per-pin remove would lose them all
+for pins in '"npm:pi-subagents"' '"npm:pi-subagents@0.80.0","npm:pi-subagents@0.90.0"' '"npm:pi-subagents@0.80.0","npm:pi-subagents"' '"npm:pi-subagents@0.90.0","npm:pi-subagents@0.80.0"'; do
   rm -rf "$sandbox/agent-pin"; mkdir -p "$sandbox/agent-pin"
   echo "{\"packages\":[$pins]}" > "$sandbox/agent-pin/settings.json"
-  inst --agent-dir "$sandbox/agent-pin" "$res" >/dev/null 2>&1
+  : > "$STUB_LOG"
+  inst --agent-dir "$sandbox/agent-pin" "$res" > "$sandbox/pin.out" 2>&1; pinrc=$?
   check "the installer leaves one pi-subagents pin when settings list $pins" '
-    jq -e "[.packages[] | select(startswith(\"npm:pi-subagents\"))] == [\"npm:pi-subagents@0.90.0\"] and (.packages | length) == 2" "$sandbox/agent-pin/settings.json" >/dev/null' "$(cat "$sandbox/agent-pin/settings.json")"
+    [ "$pinrc" = 0 ] && ! grep -q " remove " "$STUB_LOG" \
+    && jq -e "[.packages[] | select(startswith(\"npm:pi-subagents\"))] == [\"npm:pi-subagents@0.90.0\"] and (.packages | length) == 2" "$sandbox/agent-pin/settings.json" >/dev/null' "$(cat "$sandbox/pin.out" "$sandbox/agent-pin/settings.json")"
+  case $pins in *0.90.0*)
+    check "a listed wanted pin is kept without a download when settings list $pins" '! grep -q "install npm:" "$STUB_LOG"' ;;
+  esac
 done
 # an exported CDPATH holding a dir of the same name would send a relative agent dir there
 mkdir -p "$sandbox/cdp2/agrel" "$sandbox/cdp2/agent" "$sandbox/cwd1"
