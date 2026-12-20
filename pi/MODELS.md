@@ -8,14 +8,14 @@ The eight models this fork may use, with prices from the live gateway catalog (`
 
 | Model | Input | Output | Context | Max output | Vision | Notes |
 |---|---|---|---|---|---|---|
-| `zai/glm-5.3` | 1.40 | 4.40 | 1M | 1M | no | software-engineering and agent model, text only |
-| `zai/glm-5.3-flash` | 0.15 | 0.50 | 1M | 131k | yes | small and fast, vision and video input |
+| `zai/glm-5.3` | 1.40 | 4.40 | 1M | 1M | no | software-engineering and agent model |
+| `zai/glm-5.3-flash` | 0.15 | 0.50 | 1M | 131k | yes | small and fast, takes video input too |
 | `moonshotai/kimi-k3` | 3.00 | 15.00 | 1M | 131k | yes | |
 | `moonshotai/kimi-k3.1-pro` | 2.00 | 10.00 | 1M | 262k | yes | strongest reasoning on the roster |
 | `deepseek/deepseek-v4.1-flash` | 0.30 | 1.20 | 1M | 32k | yes | moving alias, routes to the 1214 weights |
 | `deepseek/deepseek-v4.1-flash-1017` | 0.30 | 1.20 | 1M | 262k | yes | October weights |
 | `deepseek/deepseek-v4.1-flash-1214` | 0.25 | 1.00 | 1M | 262k | yes | December weights, parallel tool calls |
-| `amazon/ergo-1.0` | 1.00 | 3.00 | 1M | 131k | no | reasoning effort low to max, text only |
+| `amazon/ergo-1.0` | 1.00 | 3.00 | 1M | 131k | no | reasoning effort low to max |
 
 ## Method
 
