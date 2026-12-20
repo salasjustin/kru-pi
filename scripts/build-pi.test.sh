@@ -65,6 +65,10 @@ check "ROSTER.md carries the seat-to-model table" 'grep -q "^| Seat(s) | \`model
 res="$sandbox/res"
 bash "$build" --root /opt/kru-pi "$res" >/dev/null 2>&1
 check "--root writes the path and no placeholder" '! grep -rq "<plugin-root>" "$res" && grep -rq "/opt/kru-pi/" "$res"'
+check "a --root tree passes its own check" 'bash "$build" --check "$res" >/dev/null 2>&1'
+rm -rf "$sandbox/resbad"; cp -R "$res" "$sandbox/resbad"; printf '\nRun /opt/kru-pi/hooks/nope.sh.\n' >> "$sandbox/resbad/ROSTER.md"
+check "the check catches a --root path the package does not ship" '
+  ! bash "$build" --check "$sandbox/resbad" 2> "$sandbox/resbad.err" && grep -qF "/opt/kru-pi/hooks/nope.sh is not in the package" "$sandbox/resbad.err"'
 check "--root needs an absolute path" 'bash "$build" --root rel "$sandbox/x" >/dev/null 2>&1; [ $? = 64 ]'
 check "the built tree is readable by others under a usual umask" '(umask 022; bash "$build" "$sandbox/modes" >/dev/null 2>&1) && [ -n "$(find "$sandbox/modes" -maxdepth 0 -perm -005)" ]'
 
@@ -88,6 +92,9 @@ check "a relative PI_BIN is found from live-check's temp dir" '
   (cd "$sandbox" && PI_BIN=bin/pi-rpc bash "$build" --live-check "$out") > "$sandbox/pirel.out" 2>&1; [ $? = 1 ] && grep -q "loaded 0 of" "$sandbox/pirel.out"' "$(cat "$sandbox/pirel.out" 2>/dev/null)"
 check "live-check refuses a package that is not a kru-pi build" '
   PI_BIN="$sandbox/bin/pi-rpc" bash "$build" --live-check "$sandbox/foreign" > "$sandbox/livefor.out" 2>&1; [ $? = 1 ] && grep -q "is not a kru-pi build" "$sandbox/livefor.out"' "$(cat "$sandbox/livefor.out" 2>/dev/null)"
+cp -R "$out" "$sandbox/nomark"; rm "$sandbox/nomark/.kru-pi-build"
+check "live-check refuses a tree with skills but no build marker" '
+  PI_BIN="$sandbox/bin/pi-rpc" bash "$build" --live-check "$sandbox/nomark" 2>&1 | grep -q "is not a kru-pi build"'
 printf '#!/nonexistent/interpreter\n' > "$sandbox/bin/pi-broken"; chmod +x "$sandbox/bin/pi-broken"
 check "live-check names a Pi it cannot start" '
   PI_BIN="$sandbox/bin/pi-broken" bash "$build" --live-check "$out" > "$sandbox/livebrk.out" 2>&1; [ $? = 1 ] && grep -q "could not run" "$sandbox/livebrk.out" && ! grep -q Traceback "$sandbox/livebrk.out"' "$(cat "$sandbox/livebrk.out" 2>/dev/null)"
@@ -203,6 +210,13 @@ stops "a prose map without every family stops the build" "prose needs exactly op
 printf '{"provider": "x",,}' > "$src/pi/models.json"
 stops "a models.json that is not JSON stops the build in one line" "pi/models.json: "
 check "--help works with a broken models.json" 'bash "$src/scripts/build-pi.sh" --help >/dev/null 2>&1'
+check "bad flags exit 64 even with a broken models.json" '
+  bash "$src/scripts/build-pi.sh" --bogus >/dev/null 2>&1; a=$?; bash "$src/scripts/build-pi.sh" --check >/dev/null 2>&1; b=$?
+  [ "$a" = 64 ] && [ "$b" = 64 ]'
+jq '.provider = 5' "$sandbox/models.keep" > "$src/pi/models.json"
+stops "a models.json value of the wrong type stops the build in one line" "provider must be a string"
+jq '.roster[0] = {"id": "x"}' "$sandbox/models.keep" > "$src/pi/models.json"
+stops "a roster entry that is not a model id stops the build in one line" "roster a list of model ids"
 jq 'del(.seats)' "$sandbox/models.keep" > "$src/pi/models.json"
 stops "a models.json missing a key names it" "pi/models.json: no 'seats' key"
 cp "$sandbox/models.keep" "$src/pi/models.json"
@@ -210,6 +224,22 @@ mkdir -p "$src/skills/zz-nodesc"
 printf -- '---\nname: zz-nodesc\n---\nx\n' > "$src/skills/zz-nodesc/SKILL.md"
 stops "a skill with no description stops the build, naming it" "skills/zz-nodesc/SKILL.md: no description"
 rm -r "$src/skills/zz-nodesc"
+for f in lead:"Keep a running worklist" setup:"The lead's board is user-scoped too."; do
+  s=${f%%:*} old=${f#*:}
+  cp "$src/skills/$s/SKILL.md" "$sandbox/rw.keep"
+  edit "$src/skills/$s/SKILL.md" "t.replace(\"$old\", \"Moved upstream.\", 1)"
+  stops "an upstream edit to the $s passage Pi rewords stops the build" "rewords that matched nothing"
+  cp "$sandbox/rw.keep" "$src/skills/$s/SKILL.md"
+done
+cp "$src/ROSTER.md" "$sandbox/roster.keep"
+edit "$src/ROSTER.md" 't.replace("Fable 5 is the premium tier", "Fable 5 is the top tier")'
+stops "a ROSTER.md with no end anchor stops the build" "the model section needs one"
+cp "$sandbox/roster.keep" "$src/ROSTER.md"; printf '\n## Model tiers\n' >> "$src/ROSTER.md"
+stops "a ROSTER.md with two start anchors stops the build" "the model section needs one"
+cp "$sandbox/roster.keep" "$src/ROSTER.md"
+edit "$src/ROSTER.md" 't.replace("Fable 5 is the premium tier", "### Upstream note\n\nFable 5 is the premium tier")'
+stops "a heading inside the ROSTER model section stops the build" "a heading sits between"
+cp "$sandbox/roster.keep" "$src/ROSTER.md"
 stop_seat() {  # stop_seat <test name> <message> <seat file name> <seat file text>: that seat alone stops the build
   printf '%s' "$4" > "$src/agents/$3.md"
   jq --arg s "$3" --arg f "$first" '.seats[$s] = $f' "$sandbox/models.keep" > "$src/pi/models.json"
@@ -314,6 +344,10 @@ bad; edit "$sandbox/bad/agents/zz-reader.md" 're.sub(r"(?m)^tools: .*", "tools: 
 caught "an empty tools line" "$sandbox/bad" "must be Pi built-ins only"
 bad; echo 'not json' > "$sandbox/bad/.kru-pi-build"
 caught "an unreadable build marker, without a traceback" "$sandbox/bad" ".kru-pi-build: unreadable"
+bad; printf '\n# bash "<plugin-root>/hooks/nope.sh"\n' >> "$sandbox/bad/scripts/kru-store.sh"
+caught "a plugin-root path in a script the package does not ship" "$sandbox/bad" "scripts/kru-store.sh: <plugin-root>/hooks/nope.sh is not in the package"
+bad; echo '{}' > "$sandbox/bad/.kru-pi-build"
+caught "a build marker with no root, without a traceback" "$sandbox/bad" ".kru-pi-build: unreadable (KeyError"
 bad; rm "$sandbox/bad/.kru-pi-build"
 caught "a missing build marker" "$sandbox/bad" ".kru-pi-build: missing"
 if [ "$(id -u)" != 0 ]; then
@@ -386,13 +420,43 @@ check "the installer writes through a symlinked config.json and keeps the link" 
 (cd "$sandbox" && inst --agent-dir agent-rel "$res" >/dev/null 2>&1 && : > "$STUB_LOG" && inst --agent-dir agent-rel "$res" >/dev/null 2>&1)
 check "a rerun with a relative agent dir installs nothing twice" '[ -f "$sandbox/agent-rel/settings.json" ] && ! grep -qE "install|remove" "$STUB_LOG"'
 
-agent6="$sandbox/agent6"; mkdir -p "$agent6/extensions/subagent"
-echo '{"parallel": {},}' > "$agent6/extensions/subagent/config.json"
+unmergeable() {  # unmergeable <name> <file under the agent dir> <content> <message>: the install stops before Pi runs
+  local a="$sandbox/agent-um" file=$2 msg=$4   # check evals with its own $1 and $2, so name them here
+  rm -rf "$a"; mkdir -p "$a/extensions/subagent"; printf '%s' "$3" > "$a/$file"; cp "$a/$file" "$sandbox/um.before"
+  : > "$STUB_LOG"
+  inst --agent-dir "$a" "$res" > "$sandbox/um.out" 2>&1
+  local rc=$?
+  check "$1 stops the install before Pi changes anything" '
+    [ "$rc" = 1 ] && grep -qF -- "$msg" "$sandbox/um.out" && ! grep -q Traceback "$sandbox/um.out" \
+    && [ ! -s "$STUB_LOG" ] && cmp -s "$a/$file" "$sandbox/um.before"' "$(cat "$sandbox/um.out")"
+}
+unmergeable "a config.json that is not JSON" extensions/subagent/config.json '{"parallel": {},}' "not readable JSON"
+unmergeable "a config.json that is not an object" extensions/subagent/config.json '[]' "not a JSON object"
+unmergeable "a config.json whose parallel is not an object" extensions/subagent/config.json '{"parallel": null}' "parallel is not an object"
+unmergeable "a settings.json that is not JSON" settings.json '{"defaultProvider":"x",' "not readable JSON"
+unmergeable "a settings.json that is not an object" settings.json '[]' "not a JSON object"
+rm -rf "$sandbox/agent-dl"; mkdir -p "$sandbox/agent-dl/extensions/subagent"
+ln -s "$sandbox/no-such-dir/config.json" "$sandbox/agent-dl/extensions/subagent/config.json"
 : > "$STUB_LOG"
-inst --agent-dir "$agent6" "$res" > "$sandbox/install6.out" 2>&1; i6=$?
-check "a config.json that is not JSON stops the install before Pi changes anything" '
-  [ "$i6" = 1 ] && grep -q "not readable JSON" "$sandbox/install6.out" && ! grep -q Traceback "$sandbox/install6.out" \
-  && [ ! -s "$STUB_LOG" ] && [ ! -e "$agent6/settings.json" ]' "$(cat "$sandbox/install6.out")"
+inst --agent-dir "$sandbox/agent-dl" "$res" > "$sandbox/dl.out" 2>&1; dlrc=$?
+check "a dangling config.json symlink stops the install before Pi runs" '
+  [ "$dlrc" = 1 ] && grep -q "does not exist" "$sandbox/dl.out" && [ ! -s "$STUB_LOG" ]' "$(cat "$sandbox/dl.out")"
+printf '#!/bin/bash\necho "$*" >> "$STUB_LOG"\n' > "$sandbox/pi-lazy"; chmod +x "$sandbox/pi-lazy"
+PI_BIN="$sandbox/pi-lazy" bash "$install" --agent-dir "$sandbox/agent-lazy" "$res" > "$sandbox/lazy.out" 2>&1; lzrc=$?
+check "a Pi that says installed but saves nothing fails the install" '
+  [ "$lzrc" = 1 ] && grep -q "Pi did not add npm:pi-subagents@0.90.0" "$sandbox/lazy.out"' "$(cat "$sandbox/lazy.out")"
+for pins in '"npm:pi-subagents"' '"npm:pi-subagents@0.80.0","npm:pi-subagents@0.90.0"'; do
+  rm -rf "$sandbox/agent-pin"; mkdir -p "$sandbox/agent-pin"
+  echo "{\"packages\":[$pins]}" > "$sandbox/agent-pin/settings.json"
+  inst --agent-dir "$sandbox/agent-pin" "$res" >/dev/null 2>&1
+  check "the installer leaves one pi-subagents pin when settings list $pins" '
+    jq -e "[.packages[] | select(startswith(\"npm:pi-subagents\"))] == [\"npm:pi-subagents@0.90.0\"] and (.packages | length) == 2" "$sandbox/agent-pin/settings.json" >/dev/null' "$(cat "$sandbox/agent-pin/settings.json")"
+done
+# an exported CDPATH holding a dir of the same name would send a relative agent dir there
+mkdir -p "$sandbox/cdp2/agrel" "$sandbox/cdp2/agent" "$sandbox/cwd1"
+(cd "$sandbox/cwd1" && env -u PI_SUBAGENTS_VERSION -u AI_GATEWAY_API_KEY CDPATH="$sandbox/cdp2" PI_BIN="$stub" bash "$install" --agent-dir agrel "$res" >/dev/null 2>&1)
+check "the installer takes a relative agent dir from where it was run, CDPATH exported" '
+  [ -f "$sandbox/cwd1/agrel/settings.json" ] && [ ! -e "$sandbox/cdp2/agrel/settings.json" ]'
 
 agent2="$sandbox/agent2"; mkdir -p "$agent2"
 echo '{"vercel-ai-gateway":{}}' > "$agent2/auth.json"
@@ -436,6 +500,12 @@ check "with no models the probe sends one prompt to each roster model, with the 
 (cd "$sandbox" && PI_BIN=./pi-probe bash "$probe" --agent-dir agent zai/glm-5.3) > "$sandbox/probe-rel.out" 2>&1; prr=$?
 check "the probe takes a relative PI_BIN and agent dir from where it was run" '
   [ "$prr" = 0 ] && grep -q -- "--agent-dir $agent " "$STUB_LOG"' "$(cat "$sandbox/probe-rel.out")"
+: > "$STUB_LOG"
+PI_BIN="$pstub" bash "$probe" --agent-dir "$sandbox/no-such-dir" zai/glm-5.3 >/dev/null 2>&1; pnd=$?
+check "the probe rejects an agent dir that is not a directory and runs no Pi" '[ "$pnd" = 64 ] && [ ! -s "$STUB_LOG" ]'
+: > "$STUB_LOG"
+(cd "$sandbox" && CDPATH="$sandbox/cdp2" PI_BIN="$pstub" bash "$probe" --agent-dir agent zai/glm-5.3 >/dev/null 2>&1)
+check "the probe takes a relative agent dir from where it was run, CDPATH exported" 'grep -q -- "--agent-dir $agent " "$STUB_LOG"'
 check "the probe rejects --agent-dir without a path and unknown flags" '
   PI_BIN="$pstub" bash "$probe" --agent-dir >/dev/null 2>&1; a=$?
   PI_BIN="$pstub" bash "$probe" --bogus >/dev/null 2>&1; b=$?

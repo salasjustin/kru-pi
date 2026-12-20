@@ -53,8 +53,10 @@ def load_models():
     except (OSError, ValueError, TypeError) as e:
         die(f"pi/models.json: {e}")
     if not (isinstance(PROVIDER, str) and isinstance(ROSTER, list)
-            and isinstance(SEAT_MODELS, dict) and isinstance(PROSE_MODELS, dict)):
-        die("pi/models.json: provider must be a string, roster a list, seats and prose objects")
+            and isinstance(SEAT_MODELS, dict) and isinstance(PROSE_MODELS, dict)
+            and all(isinstance(x, str) for x in [*ROSTER, *SEAT_MODELS.values(), *PROSE_MODELS.values()])):
+        die("pi/models.json: provider must be a string, roster a list of model ids, seats and prose "
+            "objects whose values are model ids")
 
 def check_model_map():
     seats = sorted(p.stem for p in (REPO / "agents").glob("*.md"))
@@ -557,6 +559,10 @@ def check(out):
         text = f.read_text(encoding="utf-8")
         if "CLAUDE_PLUGIN_ROOT" in text:
             fail(f"{rel}: CLAUDE_PLUGIN_ROOT left")
+        for mm in re.finditer(re.escape(root) + r"/([A-Za-z0-9_./-]+)", text):
+            path = mm.group(1).rstrip(".,")
+            if path and not (out / path).exists():
+                fail(f"{rel}: {root}/{path} is not in the package"); break
         if f.suffix != ".md":
             continue
         if not rel.startswith(MODEL_VOCABULARY):
@@ -567,10 +573,6 @@ def check(out):
                 fail(f"{rel}: Claude Code tool name {mm.group(0)} left"); break
         if root == ROOT_TOKEN and ROOT_TOKEN in text and "kru package directory" not in text:
             fail(f"{rel}: {ROOT_TOKEN} with no note saying what it is")
-        for mm in re.finditer(re.escape(root) + r"/([A-Za-z0-9_./-]+)", text):
-            path = mm.group(1).rstrip(".,")
-            if path and not (out / path).exists():
-                fail(f"{rel}: {root}/{path} is not in the package"); break
     if bad:
         print("\n".join(f"check: {b}" for b in bad), file=sys.stderr)
         sys.exit(1)
@@ -652,15 +654,16 @@ def usage(code):
 args = sys.argv[1:]
 if not args or args[0] in ("-h", "--help"):
     usage(0 if args else 64)
-load_models()
 if args[0] in ("--check", "--live-check"):
     if len(args) != 2:
         usage(64)
+    load_models()
     (check if args[0] == "--check" else live_check)(args[1])
     sys.exit(0)
 if args[0] == "--verify":
     if len(args) != 1:
         usage(64)
+    load_models()
     verify(); sys.exit(0)
 if args[0] == "--root":
     if len(args) != 3 or not args[1].startswith("/"):
@@ -669,5 +672,6 @@ if args[0] == "--root":
     args = args[2:]
 if len(args) != 1 or args[0].startswith("-"):
     usage(64)
+load_models()
 build(Path(args[0]), EXPLICIT_ROOT or ROOT_TOKEN)
 PY

@@ -38,17 +38,28 @@ pi=$(command -v -- "${PI_BIN:-pi}" || true)
 mkdir -p -- "$agent_dir"
 agent_dir=$(cd -- "$agent_dir" && pwd)
 cfg="$agent_dir/extensions/subagent/config.json"
-# a config.json the merge below cannot read stops the install before Pi changes anything
-python3 -I - "$cfg" <<'PY' || exit 1
-import json, sys
-try:
-    c = json.load(open(sys.argv[1]))
-except FileNotFoundError:
-    sys.exit(0)
-except (OSError, ValueError) as e:
-    sys.exit(f"install-pi: {sys.argv[1]}: not readable JSON ({e}); fix or remove it. nothing was installed")
-if not isinstance(c, dict):
-    sys.exit(f"install-pi: {sys.argv[1]}: not a JSON object; fix or remove it. nothing was installed")
+# a settings.json or config.json this script cannot merge into stops the install before Pi changes
+# anything: Pi itself only warns about a broken settings.json, says Installed and saves nothing
+python3 -I - "$agent_dir/settings.json" "$cfg" <<'PY' || exit 1
+import json, os, sys
+def stop(path, why):
+    sys.exit(f"install-pi: {path}: {why}; fix or remove it. nothing was installed")
+for path, objects in ((sys.argv[1], ()), (sys.argv[2], ("parallel", "scheduledRuns"))):
+    if os.path.islink(path) and not os.path.isdir(os.path.dirname(os.path.realpath(path))):
+        stop(path, "a symlink into a directory that does not exist")
+    try:
+        c = json.load(open(path))
+    except FileNotFoundError:
+        continue
+    except (OSError, ValueError) as e:
+        stop(path, f"not readable JSON ({e})")
+    if not isinstance(c, dict):
+        stop(path, "not a JSON object")
+    if not isinstance(c.get("packages", []), list):
+        stop(path, "packages is not a list")
+    for k in objects:
+        if k in c and not isinstance(c[k], dict):
+            stop(path, f"{k} is not an object")
 PY
 
 # the package list as Pi resolves it, so a rerun installs nothing twice
@@ -71,23 +82,25 @@ PY
 }
 
 sub="npm:pi-subagents@$PI_SUBAGENTS_VERSION"
-if listed "$sub"; then echo "pi-subagents $PI_SUBAGENTS_VERSION: already installed"
-else
-  # a different pi-subagents version would load twice; replace it
-  old=$(python3 -I - "$agent_dir/settings.json" <<'PY' || true
+# any other pi-subagents pin would load twice; remove it, even when the wanted pin is already there
+old=$(python3 -I - "$agent_dir/settings.json" "$sub" <<'PY'
 import json, sys
 try: s = json.load(open(sys.argv[1]))
 except FileNotFoundError: sys.exit(0)
 for p in s.get("packages", []):
     src = p if isinstance(p, str) else p.get("source", "")
-    if src == "npm:pi-subagents" or src.startswith("npm:pi-subagents@"): print(src)
+    if (src == "npm:pi-subagents" or src.startswith("npm:pi-subagents@")) and src != sys.argv[2]: print(src)
 PY
 )
-  for o in $old; do "$pi" --agent-dir "$agent_dir" remove "$o"; done
-  "$pi" --agent-dir "$agent_dir" install "$sub"
-fi
-if listed "$pkg"; then echo "kru package: already listed at $pkg (Pi reads it in place)"
-else "$pi" --agent-dir "$agent_dir" install "$pkg"; fi
+for o in $old; do "$pi" --agent-dir "$agent_dir" remove "$o"; done
+# Pi can report Installed without saving settings.json, so each install is read back
+add() {
+  if listed "$1"; then echo "$2: already installed"; return; fi
+  "$pi" --agent-dir "$agent_dir" install "$1"
+  listed "$1" || { echo "install-pi: Pi did not add $1 to $agent_dir/settings.json" >&2; exit 1; }
+}
+add "$sub" "pi-subagents $PI_SUBAGENTS_VERSION"
+add "$pkg" "kru package at $pkg"
 
 # dispatch limits: at most two seats at once, and no schedules (timed work belongs to the host)
 mkdir -p "$(dirname "$cfg")"
