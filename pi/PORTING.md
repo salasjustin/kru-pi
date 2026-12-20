@@ -77,7 +77,7 @@ Rewritten in every skill and seat document the model reads:
 | `claude-opus-…`, Opus, `` `sonnet` `` and the other Claude model names | `vercel-ai-gateway/<id>` from `pi/models.json`'s `prose` row |
 | `${CLAUDE_PLUGIN_ROOT}` | the `--root` path, or `<plugin-root>` with a one-line note saying it is the kru package directory |
 
-Skills that use these words as another platform's vocabulary keep their tool names: Cloudflare's `Agent` and `Workflow` classes in `workers-best-practices`, `agents-sdk`, `cloudflare`, `durable-objects` and `nextjs-on-cloudflare`; Go's `Read` in `go`; the tool names of a Sky run's `approvalPolicy` in `sky`; and `update`, which documents Claude Code itself.
+Skills that use these words as another platform's vocabulary keep their tool names: Cloudflare's `Agent` and `Workflow` classes in `workers-best-practices`, `agents-sdk`, `cloudflare`, `durable-objects` and `nextjs-on-cloudflare`; Go's `Read` in `go`; and `update`, `eval-review` and `sky`, which document Claude Code itself. Those three also keep their `/kru:` commands, since a Claude Code session runs them.
 
 `roster`, `update` and `writing-for-agents` keep their Claude model names. They write and record the upstream seat files, whose `model:` lines stay Claude ids that `pi/models.json` maps at build time, so a seat hired here needs a row in `pi/models.json` too (the build stops without one).
 
@@ -103,7 +103,7 @@ It never writes `auth.json` and never changes `defaultProvider` or `defaultModel
 |---|---|
 | `build-pi.sh --check <dir>` | the manifest; no hooks or extensions; every skill built and named `kru:`; descriptions within 1024 characters; 41 seats with `package: kru`, roster models and Pi tool names only; no `memory`, `experimental` or `effort`; the ROSTER table; no `CLAUDE_PLUGIN_ROOT`, Claude model name or backticked Claude Code tool name left; a root note wherever `<plugin-root>` appears |
 | `build-pi.sh --live-check <dir>` | Pi itself, in a throwaway agent dir, loads the tree over RPC (`get_commands`) and lists every `skill:kru:*` the build wrote |
-| `scripts/build-pi.test.sh` | rebuilds are byte-identical; seat models, tools and thinking levels (`max` to `xhigh`); kept vocabulary in `sky`, `go` and `roster`; the check catches a leftover model name, an off-roster model, a Claude Code tool name, `<plugin-root>` with no note and a leftover `CLAUDE_PLUGIN_ROOT`; a failed build keeps the previous tree; the installer, against a stub Pi, replaces another pi-subagents pin, caps dispatch, leaves the default model alone and reruns cleanly |
+| `scripts/build-pi.test.sh` | on the real tree: the layout, byte-identical rebuilds that replace the whole tree, every seat on its own `pi/models.json` row, a readable tree mode. On synthetic seats and files added to a copy (so upstream prose edits can't turn it red): tool, thinking (`max` to `xhigh`), model and root rewrites, the kept vocabulary, a late build failure that keeps the old tree, and each `--check` rule's failing case. The installer and the probe against stub Pis: pin replacement, config merge with the file mode kept, the credential report, `PI_SUBAGENTS_VERSION`, a refused tree that touches nothing, a clean rerun, probe exit codes |
 | `scripts/probe-pi-models.sh` | each roster model answers through the gateway (needs a credential) |
 
 `scripts/verify.sh` runs `build-pi.sh --verify`, which builds a symbolic and a resolved tree, checks both, and live-checks when a Pi binary is found.

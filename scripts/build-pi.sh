@@ -108,11 +108,12 @@ TOOL_NAMES = {
 # --check fails when one of these is left behind, backticked, in a document the model reads
 CLAUDE_ONLY = set(TOOL_NAMES) | {"Task"}
 # skills about other platforms use these words as their own vocabulary (Cloudflare's `Agent` and
-# `Workflow` classes, Go's `Read`, the tool names in a Sky run's `approvalPolicy`), and the update
-# skill documents Claude Code itself, so the tool-name rules skip them
+# `Workflow` classes, Go's `Read`, the tool names in a Sky run's `approvalPolicy`), and update,
+# eval-review and sky document Claude Code itself (its tools and its /kru: commands), so the
+# tool-name and slash-command rules skip them
 OWN_VOCABULARY = ("skills/workers-best-practices/", "skills/agents-sdk/", "skills/cloudflare/",
                   "skills/durable-objects/", "skills/nextjs-on-cloudflare/", "skills/update/",
-                  "skills/sky/", "skills/go/")
+                  "skills/sky/", "skills/go/", "skills/eval-review/")
 # skills that write or record the upstream seat files, whose `model:` lines are Claude ids that
 # pi/models.json maps at build time. their model names are the rule they teach, so they stay
 MODEL_VOCABULARY = ("skills/roster/", "skills/update/", "skills/writing-for-agents/")
@@ -129,7 +130,7 @@ REWORDS = {
 }
 REWORDS_USED = set()
 
-CLAUDE_MODEL_ID = re.compile(r"claude-(opus|sonnet|haiku|fable)-[0-9][0-9.-]*[0-9]")
+CLAUDE_MODEL_ID = re.compile(r"claude-(opus|sonnet|haiku|fable)-[0-9](?:[0-9.-]*[0-9])?")
 CLAUDE_MODEL_NAME = re.compile(r"\b(?:Claude )?(Opus|Sonnet|Haiku|Fable)(?: [0-9]+(?:\.[0-9]+)*)?\b")
 CLAUDE_MODEL_ALIAS = re.compile(r"`(opus|sonnet|haiku|fable)`")
 CLAUDE_MODEL_LEFT = re.compile(r"claude-(?:opus|sonnet|haiku|fable)|\b(?:Opus|Sonnet|Haiku|Fable)\b")
@@ -250,9 +251,9 @@ def rewrite(text, root, rel):
     text = rewrite_root(text, root)
     if not rel.startswith(MODEL_VOCABULARY):
         text = rewrite_models(text)
-    text = SLASH_SKILL[0].sub(SLASH_SKILL[1], text)
     if rel.startswith(OWN_VOCABULARY):
         return text
+    text = SLASH_SKILL[0].sub(SLASH_SKILL[1], text)
     text = re.sub(r"`(" + "|".join(TOOL_NAMES) + r")`", lambda m: TOOL_NAMES[m.group(1)], text)
     return DOUBLE_ARTICLE.sub(lambda m: f"{m.group(1)} {m.group(2)}", text)
 
@@ -311,7 +312,8 @@ def build_skills(out, root):
         desc = one_line(fm["description"])
         if not rel.startswith(MODEL_VOCABULARY):
             desc = rewrite_models(desc)
-        desc = SLASH_SKILL[0].sub(SLASH_SKILL[1], desc)
+        if not rel.startswith(OWN_VOCABULARY):
+            desc = SLASH_SKILL[0].sub(SLASH_SKILL[1], desc)
         if len(desc) > MAX_DESCRIPTION:
             die(f"{rel}: description is {len(desc)} characters; Pi drops a skill over {MAX_DESCRIPTION}")
         rest = keep_keys(fm_text, SKILL_KEYS)
@@ -418,13 +420,21 @@ def build(out, root):
     claim(out)
     out.parent.mkdir(parents=True, exist_ok=True)
     tmp = Path(tempfile.mkdtemp(prefix=f".{out.name}.", dir=out.parent))
+    umask = os.umask(0); os.umask(umask)
+    os.chmod(tmp, 0o777 & ~umask)     # mkdtemp makes 0700; a shared install needs the usual mode
     try:
         skills, seats = build_tree(tmp, root)
         old = None
         if out.exists():
             old = Path(tempfile.mkdtemp(prefix=f".{out.name}.old.", dir=out.parent))
             out.rename(old / "tree")
-        tmp.rename(out)
+        try:
+            tmp.rename(out)
+        except BaseException:
+            if old:
+                (old / "tree").rename(out)
+                shutil.rmtree(old)
+            raise
         if old:
             shutil.rmtree(old)
     except BaseException:
@@ -480,7 +490,8 @@ def check(out):
         for k in ("memory", "experimental", "effort"):
             if k in fm:
                 fail(f"{where}: Claude Code-only key {k!r} left")
-    roster_doc = (out / "ROSTER.md").read_text(encoding="utf-8")
+    roster_path = out / "ROSTER.md"
+    roster_doc = roster_path.read_text(encoding="utf-8") if roster_path.is_file() else ""
     if "| Seat(s) | `model:` |" not in roster_doc:
         fail("ROSTER.md: no seat-to-model table")
     marker = out / MARKER
@@ -509,8 +520,12 @@ def check(out):
           f"roster models, no hooks")
 
 def find_pi():
-    pi = os.environ.get("PI_BIN") or shutil.which("pi")
-    return pi if pi and os.access(pi, os.X_OK) else None
+    named = os.environ.get("PI_BIN")
+    if named:
+        if not os.access(named, os.X_OK):
+            die(f"PI_BIN={named} is not an executable file")
+        return named
+    return shutil.which("pi")
 
 def live_check(out, pi=None):
     """load the tree in a real Pi with a throwaway agent dir; read its skills back over RPC."""
@@ -566,7 +581,8 @@ def build_tree_into(out, root):
 
 def usage(code):
     text = (REPO / "scripts/build-pi.sh").read_text(encoding="utf-8").split("\n")
-    print("\n".join(l[2:] for l in text[1:15]), file=sys.stdout if code == 0 else sys.stderr)
+    head = [l[2:] for l in text[1:] if l.startswith("#")][:text.index("set -u") - 1]
+    print("\n".join(head), file=sys.stdout if code == 0 else sys.stderr)
     sys.exit(code)
 
 args = sys.argv[1:]

@@ -16,7 +16,7 @@
 set -euo pipefail
 PI_SUBAGENTS_VERSION=${PI_SUBAGENTS_VERSION:-0.90.0}
 agent_dir=${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}
-usage() { sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//' >&"${1:-1}"; }
+usage() { sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//' >&"${1:-1}"; }
 while [ $# -gt 0 ]; do
   case $1 in
     --agent-dir) [ $# -ge 2 ] || { usage 2; exit 64; }; agent_dir=$2; shift 2 ;;
@@ -79,8 +79,9 @@ import json, os, sys, tempfile
 path = sys.argv[1]
 try:
     cfg = json.load(open(path))
+    mode = os.stat(path).st_mode & 0o777
 except FileNotFoundError:
-    cfg = {}
+    cfg, mode = {}, 0o644
 cfg.setdefault("parallel", {})
 cfg["parallel"]["concurrency"] = 2
 cfg["globalConcurrencyLimit"] = 2
@@ -89,18 +90,21 @@ cfg.setdefault("scheduledRuns", {})["enabled"] = False
 fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path))
 with os.fdopen(fd, "w") as f:
     json.dump(cfg, f, indent=2); f.write("\n")
+os.chmod(tmp, mode)
 os.replace(tmp, path)
 print(f"pi-subagents limits: 2 parallel, 2 active async runs, schedules off ({path})")
 PY
 
 # the seats' provider, read from the built seats so it follows pi/models.json
 provider=$(sed -n 's#^model: \([^/]*\)/.*#\1#p' "$pkg"/agents/*.md | sort -u | head -1)
-if [ -n "${AI_GATEWAY_API_KEY:-}" ] || python3 -I - "$agent_dir/auth.json" "$provider" <<'PY'
+env_key=
+[ "$provider" = vercel-ai-gateway ] && env_key=${AI_GATEWAY_API_KEY:-}
+if [ -n "$env_key" ] || python3 -I - "$agent_dir/auth.json" "$provider" <<'PY'
 import json, sys
 try: sys.exit(0 if sys.argv[2] in json.load(open(sys.argv[1])) else 1)
 except (FileNotFoundError, ValueError): sys.exit(1)
 PY
 then echo "$provider: credential configured"
-else echo "$provider: no credential; seats will fail until auth.json has a $provider entry or AI_GATEWAY_API_KEY is set"
+else echo "$provider: no credential; seats will fail until auth.json has a $provider entry"
 fi
 echo "installed kru $(tr -d '[:space:]' < "$pkg/VERSION") into $agent_dir"
