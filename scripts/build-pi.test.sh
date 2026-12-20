@@ -243,6 +243,16 @@ mkdir -p "$src/skills/zz-nodesc"
 printf -- '---\nname: zz-nodesc\n---\nx\n' > "$src/skills/zz-nodesc/SKILL.md"
 stops "a skill with no description stops the build, naming it" "skills/zz-nodesc/SKILL.md: no description"
 rm -r "$src/skills/zz-nodesc"
+stop_skill() {  # stop_skill <test name> <message> <SKILL.md text, or - for a folder with no SKILL.md>
+  mkdir -p "$src/skills/zz-sk"
+  if [ "$3" = - ]; then printf 'x\n' > "$src/skills/zz-sk/notes.md"; else printf '%s' "$3" > "$src/skills/zz-sk/SKILL.md"; fi
+  stops "$1" "$2"
+  rm -r "$src/skills/zz-sk"
+}
+stop_skill "a skill folder with no SKILL.md stops the build, naming it" "skills/zz-sk: no SKILL.md" -
+stop_skill "a skill named unlike its folder stops the build" "differs from the folder name" $'---\nname: zz-other\ndescription: A skill.\n---\nx\n'
+stop_skill "a skill with no frontmatter stops the build, naming it" "skills/zz-sk/SKILL.md: no frontmatter" $'name: zz-sk\nx\n'
+stop_skill "a skill whose frontmatter is not closed stops the build" "skills/zz-sk/SKILL.md: frontmatter not closed" $'---\nname: zz-sk\ndescription: A skill.\nx\n'
 for f in lead:"Keep a running worklist" setup:"The lead's board is user-scoped too."; do
   s=${f%%:*} old=${f#*:}
   cp "$src/skills/$s/SKILL.md" "$sandbox/rw.keep"
