@@ -67,8 +67,9 @@ for path, objects in ((sys.argv[1], ()), (sys.argv[2], ("parallel", "scheduledRu
             stop(path, f"{k} is not an object")
 PY
 
-# write a JSON file in place: through a symlink to the file it points at, keeping its mode, or
-# taking the umask for a new file. a write it cannot make stops in one line
+# write_json <file> <what a failure leaves> [<done line>]: writes stdin into <file> in place, through
+# a symlink to the file it points at, keeping its mode or taking the umask for a new file; no input
+# writes nothing. a write it cannot make stops in one line
 # (the script goes in -c: stdin carries the new content)
 IFS= read -r -d '' write_py <<'PY' || true
 import json, os, sys, tempfile
@@ -90,6 +91,8 @@ try:
     os.replace(tmp, path)
 except OSError as e:
     sys.exit(f"install-pi: cannot write {path} ({e}); {what}")
+if len(sys.argv) > 3:
+    print(sys.argv[3])
 PY
 write_json() { python3 -I -c "$write_py" "$@"; }
 
@@ -130,24 +133,25 @@ PY
 }
 
 sub="npm:pi-subagents@$PI_SUBAGENTS_VERSION"
-# Pi matches packages by name: `pi remove` of one pi-subagents pin removes them all, and `pi install`
-# of the wanted pin replaces a listed one in place. so extra pins are dropped here, keeping the wanted
-# pin if it is listed (no download needed) or else the first, which the install below then replaces
-python3 -I - "$agent_dir/settings.json" "$sub" <<'PY' | write_json "$agent_dir/settings.json" "nothing was installed" || exit 1
-import json, os, sys
+# Pi matches packages by name: `pi remove` of one pi-subagents pin removes them all. with several
+# pins Pi loads the first and keeps only that version on disk, so the first is kept and the rest
+# dropped here; `pi install` of the wanted pin then replaces it in place if it is older
+python3 -I - "$agent_dir/settings.json" <<'PY' | write_json "$agent_dir/settings.json" \
+  "the dispatch limits were written; nothing else was installed" "pi-subagents: extra pins dropped" || exit 1
+import json, os, re, sys
 try:
     s = json.load(open(os.path.realpath(sys.argv[1]), encoding="utf-8-sig"))
 except FileNotFoundError:
     sys.exit(0)
-src = lambda p: p if isinstance(p, str) else p["source"]
-ours = lambda p: src(p) == "npm:pi-subagents" or src(p).startswith("npm:pi-subagents@")
-pins = [p for p in s.get("packages", []) if ours(p)]
+def name(p):  # the npm name the way Pi parses it: `npm:` then a trimmed spec, version after the last @
+    x = p if isinstance(p, str) else p["source"]
+    m = re.match(r"^(@?[^@]+(?:/[^@]+)?)(?:@(.+))?$", x[4:].strip()) if x.startswith("npm:") else None
+    return m and m.group(1)
+pins = [p for p in s.get("packages", []) if name(p) == "pi-subagents"]
 if len(pins) < 2:
     sys.exit(0)
-keep = next((p for p in pins if src(p) == sys.argv[2]), pins[0])
-s["packages"] = [p for p in s["packages"] if not ours(p) or p is keep]
+s["packages"] = [p for p in s["packages"] if name(p) != "pi-subagents" or p is pins[0]]
 print(json.dumps(s, indent=2))
-print(f"pi-subagents: kept {src(keep)}, dropped {len(pins) - 1} other pin(s)", file=sys.stderr)
 PY
 # Pi can report Installed without saving settings.json, so each install is read back
 add() {

@@ -69,10 +69,12 @@ check "a --root tree passes its own check" 'bash "$build" --check "$res" >/dev/n
 rm -rf "$sandbox/resbad"; cp -R "$res" "$sandbox/resbad"; printf '\nRun /opt/kru-pi/hooks/nope.sh.\n' >> "$sandbox/resbad/ROSTER.md"
 check "the check catches a --root path the package does not ship" '
   ! bash "$build" --check "$sandbox/resbad" 2> "$sandbox/resbad.err" && grep -qF "/opt/kru-pi/hooks/nope.sh is not in the package" "$sandbox/resbad.err"'
-for esc in '/opt/kru-pi/../res/ROSTER.md' '/opt/kru-pi//etc/passwd'; do
-  rm -rf "$sandbox/resesc"; cp -R "$res" "$sandbox/resesc"; printf '\nSee %s.\n' "$esc" >> "$sandbox/resesc/ROSTER.md"
+# the last two exist inside the package once the second slash or the `..` is dropped
+for esc in '/opt/kru-pi/../res/ROSTER.md' '/opt/kru-pi//etc/passwd' '/opt/kru-pi//ROSTER.md' '/opt/kru-pi/..'; do
+  rm -rf "$sandbox/resesc"; cp -R "$res" "$sandbox/resesc"; printf '\nSee %s first\n' "$esc" >> "$sandbox/resesc/ROSTER.md"
+  bash "$build" --check "$sandbox/resesc" > "$sandbox/resesc.err" 2>&1; escrc=$?
   check "the check refuses a --root path that leaves the package: $esc" '
-    ! bash "$build" --check "$sandbox/resesc" 2> "$sandbox/resesc.err" && grep -qF "$esc is not in the package" "$sandbox/resesc.err"' "$(cat "$sandbox/resesc.err")"
+    [ "$escrc" = 1 ] && grep -qF "$esc is not in the package" "$sandbox/resesc.err"' "$(cat "$sandbox/resesc.err")"
 done
 check "--root needs an absolute path" 'bash "$build" --root rel "$sandbox/x" >/dev/null 2>&1; [ $? = 64 ]'
 check "the built tree is readable by others under a usual umask" '(umask 022; bash "$build" "$sandbox/modes" >/dev/null 2>&1) && [ -n "$(find "$sandbox/modes" -maxdepth 0 -perm -005)" ]'
@@ -391,7 +393,7 @@ def name(x):
     x = x if isinstance(x, str) else x["source"]
     if not x.startswith("npm:"):
         return x
-    x = x[4:]
+    x = x[4:].strip()
     return "@" + x[1:].split("@")[0] if x.startswith("@") else x.split("@")[0]
 if verb == "remove":
     s["packages"] = [x for x in pk if name(x) != name(src)]
@@ -400,7 +402,8 @@ else:
     new = src if src.startswith("npm:") else os.path.relpath(src, os.path.dirname(p))
     hit = [i for i, x in enumerate(pk) if src.startswith("npm:") and name(x) == name(src)]
     if hit:
-        pk[hit[0]] = new
+        old = pk[hit[0]]
+        pk[hit[0]] = new if isinstance(old, str) else {**old, "source": new}
     else:
         pk.append(new)
 json.dump(s, open(p, "w"))
@@ -527,10 +530,37 @@ for pins in '"npm:pi-subagents"' '"npm:pi-subagents@0.80.0","npm:pi-subagents@0.
   check "the installer leaves one pi-subagents pin when settings list $pins" '
     [ "$pinrc" = 0 ] && ! grep -q " remove " "$STUB_LOG" \
     && jq -e "[.packages[] | select(startswith(\"npm:pi-subagents\"))] == [\"npm:pi-subagents@0.90.0\"] and (.packages | length) == 2" "$sandbox/agent-pin/settings.json" >/dev/null' "$(cat "$sandbox/pin.out" "$sandbox/agent-pin/settings.json")"
-  case $pins in *0.90.0*)
-    check "a listed wanted pin is kept without a download when settings list $pins" '! grep -q "install npm:" "$STUB_LOG"' ;;
+  case $pins in
+    '"npm:pi-subagents@0.90.0"'*)
+      check "a wanted pin listed first is kept without a download when settings list $pins" '! grep -q "install npm:" "$STUB_LOG"' ;;
+    *) # Pi loads the first pin and keeps only its version on disk, so the wanted one is downloaded
+      check "an older first pin is replaced by a download when settings list $pins" 'grep -q "install npm:pi-subagents@0.90.0" "$STUB_LOG"' ;;
   esac
 done
+pinlist() {  # pinlist <name> <packages json> <jq test on the result>
+  rm -rf "$sandbox/agent-pl"; mkdir -p "$sandbox/agent-pl"
+  echo "{\"packages\":$2}" > "$sandbox/agent-pl/settings.json"
+  : > "$STUB_LOG"
+  inst --agent-dir "$sandbox/agent-pl" "$res" > "$sandbox/pl.out" 2>&1; local rc=$? want=$3
+  local rel; rel=$(python3 -I -c 'import os, sys; print(os.path.relpath(sys.argv[1], sys.argv[2]))' "$res" "$sandbox/agent-pl")
+  check "$1" '[ "$rc" = 0 ] && jq -e --arg r "$rel" "$want" "$sandbox/agent-pl/settings.json" >/dev/null' "$(cat "$sandbox/pl.out" "$sandbox/agent-pl/settings.json")"
+}
+pinlist "two identical wanted pins become one" '["npm:pi-subagents@0.90.0","npm:pi-subagents@0.90.0"]' \
+  '.packages == ["npm:pi-subagents@0.90.0", $r]'
+pinlist "a look-alike package after an old pin is kept" '["npm:pi-subagents@0.80.0","npm:pi-subagents-companion@1.2.0"]' \
+  '.packages == ["npm:pi-subagents@0.90.0", "npm:pi-subagents-companion@1.2.0", $r]'
+pinlist "an old pin with a space after npm: is a pin, as Pi reads it" '["npm: pi-subagents@0.80.0","npm:pi-subagents@0.90.0"]' \
+  '.packages == ["npm:pi-subagents@0.90.0", $r]'
+pinlist "an old pin in object form keeps its filters and gets the new version" '[{"source":"npm:pi-subagents@0.80.0","skills":[]},"npm:pi-subagents@0.90.0"]' \
+  '.packages == [{"source":"npm:pi-subagents@0.90.0","skills":[]}, $r]'
+pinlist "a wanted pin in object form counts as installed" '[{"source":"npm:pi-subagents@0.90.0","skills":[]}]' \
+  '.packages == [{"source":"npm:pi-subagents@0.90.0","skills":[]}, $r]'
+check "a wanted pin in object form is not downloaded again" '! grep -q "install npm:" "$STUB_LOG"'
+rm -rf "$sandbox/agent-cbom"; mkdir -p "$sandbox/agent-cbom/extensions/subagent"
+printf '\xef\xbb\xbf{"keep":1}' > "$sandbox/agent-cbom/extensions/subagent/config.json"
+inst --agent-dir "$sandbox/agent-cbom" "$res" > "$sandbox/cbom.out" 2>&1; cbrc=$?
+check "a config.json with a byte order mark is merged" '
+  [ "$cbrc" = 0 ] && jq -e ".keep == 1 and .globalConcurrencyLimit == 2" "$sandbox/agent-cbom/extensions/subagent/config.json" >/dev/null' "$(cat "$sandbox/cbom.out")"
 # an exported CDPATH holding a dir of the same name would send a relative agent dir there
 mkdir -p "$sandbox/cdp2/agrel" "$sandbox/cdp2/agent" "$sandbox/cwd1"
 (cd "$sandbox/cwd1" && env -u PI_SUBAGENTS_VERSION -u AI_GATEWAY_API_KEY CDPATH="$sandbox/cdp2" PI_BIN="$stub" bash "$install" --agent-dir agrel "$res" >/dev/null 2>&1)
