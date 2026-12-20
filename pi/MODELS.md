@@ -8,20 +8,20 @@ The eight models this fork may use, with prices from the live gateway catalog (`
 
 | Model | Input | Output | Context | Max output | Vision | Notes |
 |---|---|---|---|---|---|---|
-| `zai/glm-5.3` | 1.40 | 4.40 | 1M | 1M | — | software-engineering and agent model, text only |
-| `zai/glm-5.3-flash` | 0.15 | 0.50 | 1M | 131k | ✓ | small and fast, vision and video input |
-| `moonshotai/kimi-k3` | 3.00 | 15.00 | 1M | 131k | ✓ | |
-| `moonshotai/kimi-k3.1-pro` | 2.00 | 10.00 | 1M | 262k | ✓ | strongest reasoning on the roster |
-| `deepseek/deepseek-v4.1-flash` | 0.30 | 1.20 | 1M | 32k | ✓ | moving alias, routes to the 1214 weights |
-| `deepseek/deepseek-v4.1-flash-1017` | 0.30 | 1.20 | 1M | 262k | ✓ | October weights |
-| `deepseek/deepseek-v4.1-flash-1214` | 0.25 | 1.00 | 1M | 262k | ✓ | December weights, parallel tool calls |
-| `amazon/ergo-1.0` | 1.00 | 3.00 | 1M | 131k | — | reasoning effort low to max, text only |
+| `zai/glm-5.3` | 1.40 | 4.40 | 1M | 1M | no | software-engineering and agent model, text only |
+| `zai/glm-5.3-flash` | 0.15 | 0.50 | 1M | 131k | yes | small and fast, vision and video input |
+| `moonshotai/kimi-k3` | 3.00 | 15.00 | 1M | 131k | yes | |
+| `moonshotai/kimi-k3.1-pro` | 2.00 | 10.00 | 1M | 262k | yes | strongest reasoning on the roster |
+| `deepseek/deepseek-v4.1-flash` | 0.30 | 1.20 | 1M | 32k | yes | moving alias, routes to the 1214 weights |
+| `deepseek/deepseek-v4.1-flash-1017` | 0.30 | 1.20 | 1M | 262k | yes | October weights |
+| `deepseek/deepseek-v4.1-flash-1214` | 0.25 | 1.00 | 1M | 262k | yes | December weights, parallel tool calls |
+| `amazon/ergo-1.0` | 1.00 | 3.00 | 1M | 131k | no | reasoning effort low to max, text only |
 
 ## Method
 
 Each seat keeps the reasoning level and the capabilities its upstream tier and job need, at the lowest cost that still meets them:
 
-1. **Reasoning.** kru's judgment seats (opus, `effort: high`: plan, architecture, code and UX review) set the bar for the whole team, so they get the strongest reasoner, Kimi K3.1 Pro. Builders run on opus upstream too but follow a plan and check their own work against tests, so a strong coding model that is not the top reasoner does.
+1. **Reasoning.** kru's judgment seats (opus, `effort: high`: plan, architecture, code and UX review) set the bar for the whole team, so they get the strongest reasoner, Kimi K3.1 Pro. Builders run on opus upstream too but follow a plan and check their own work against tests, so a strong coding model below the top reasoner is enough.
 2. **Capability.** A seat that reads a mockup, a screenshot or a rendered page needs vision. That rules out GLM-5.3 and Ergo for UI builders, motion and visual or accessibility review.
 3. **Cost.** Among the models that pass 1 and 2, take the cheapest, judged mainly on output price because seats write more than they read.
 
@@ -30,7 +30,7 @@ Each seat keeps the reasoning level and the capabilities its upstream tier and j
 | Model | Seats | Why |
 |---|---|---|
 | `moonshotai/kimi-k3.1-pro` | planner, architecture-reviewer, code-reviewer, ux-auditor | judgment seats; their calls gate everyone else's work |
-| `moonshotai/kimi-k3.1-pro` | react-ui-builder, svelte-ui-builder, hono-ui-builder, web-components-builder, motion-designer | opus-tier builders that work from mockups and screenshots: the only opus-grade model with vision |
+| `moonshotai/kimi-k3.1-pro` | react-ui-builder, svelte-ui-builder, hono-ui-builder, web-components-builder, motion-designer | opus-tier builders that work from mockups and screenshots: the roster's strongest reasoner, with vision |
 | `zai/glm-5.3` | better-auth-specialist, chariot-specialist, cloudflare-builder, express-builder, extension-builder, fly-platform-engineer, go-fullstack-builder, hono-builder, nextjs-builder, node-developer, nowpayments-specialist, paypal-specialist, postgres-architect, python-developer, quickbooks-specialist, react-router-builder, sanity-builder, sqlite-architect, stripe-specialist, sveltekit-builder, tanstack-start-builder, turso-specialist, vercel-platform-engineer, zapier-specialist, zig-developer | opus-tier builders with no visual input: a coding and agent model at under half Kimi K3.1 Pro's output price, with a 1M output ceiling for long builds |
 | `deepseek/deepseek-v4.1-flash-1214` | test-writer, toolchain-engineer, vercel-perf-optimizer, visual-reviewer, accessibility-reviewer | sonnet-tier seats with bounded jobs; vision for the two reviewers that read rendered pages |
 | `amazon/ergo-1.0` | conversion-copywriter | read-only prose seat: needs reasoning, not vision or code edits, and costs less than GLM-5.3 |

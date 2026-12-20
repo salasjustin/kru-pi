@@ -61,7 +61,7 @@ git fetch upstream && git merge upstream/main
 bash scripts/verify.sh && bash scripts/build-pi.sh --root "$tree" "$tree" && bash scripts/install-pi.sh "$tree"
 ```
 
-Of kru's own files, only this README and one line of `scripts/verify.sh` (the Pi build step) differ. `.gitattributes` keeps the README on merges; turn that on once per clone with `git config merge.ours.driver true`. Everything Pi-specific lives in `pi/` and `scripts/*-pi*.sh`, which upstream never touches.
+Of kru's own files, only this README and one line of `scripts/verify.sh` (the Pi build step) differ. `.gitattributes` keeps the README on merges; turn that on once per clone with `git config merge.ours.driver true`. Everything else Pi-specific (`pi/`, `scripts/*-pi*.sh`, `.gitattributes` and the sync workflow) is in paths upstream never touches.
 
 `pi/PORTING.md` has the full layout and every rewrite rule.
 
