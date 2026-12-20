@@ -23,7 +23,7 @@ python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))' 2>/dev/null || {
   exit 1
 }
 KRU_REPO=$repo exec python3 -I - "$@" <<'PY'
-import json, os, re, shutil, subprocess, sys, tempfile
+import itertools, json, os, re, shutil, subprocess, sys, tempfile
 from pathlib import Path
 
 REPO = Path(os.environ["KRU_REPO"])
@@ -133,7 +133,8 @@ REWORDS_USED = set()
 CLAUDE_MODEL_ID = re.compile(r"claude-(opus|sonnet|haiku|fable)-[0-9](?:[0-9.-]*[0-9])?")
 CLAUDE_MODEL_NAME = re.compile(r"\b(?:Claude )?(Opus|Sonnet|Haiku|Fable)(?: [0-9]+(?:\.[0-9]+)*)?\b")
 CLAUDE_MODEL_ALIAS = re.compile(r"`(opus|sonnet|haiku|fable)`")
-CLAUDE_MODEL_LEFT = re.compile(r"claude-(?:opus|sonnet|haiku|fable)|\b(?:Opus|Sonnet|Haiku|Fable)\b")
+CLAUDE_MODEL_LEFT = re.compile(r"claude-(?:opus|sonnet|haiku|fable)|\b(?:Opus|Sonnet|Haiku|Fable)\b"
+                               r"|`(?:opus|sonnet|haiku|fable)`")
 ROOT_NOTE = ("`<plugin-root>` below is the kru package directory: the one that holds `skills/`, "
              "`agents/` and `references/`.\n\n")
 EXPLICIT_ROOT = None                  # --root <path>: resolve <plugin-root> to <path> directly
@@ -141,6 +142,9 @@ EXPLICIT_ROOT = None                  # --root <path>: resolve <plugin-root> to 
 # skill frontmatter Pi reads (besides name and description); allowed-tools names Claude Code tools
 # and user-invocable has no Pi meaning, so both are dropped
 SKILL_KEYS = ("disable-model-invocation", "license", "metadata", "compatibility")
+# seat frontmatter the build knows. any other key stops it: a key such as disallowedTools narrows a
+# seat in Claude Code, and dropping it silently would ship that seat with more tools than upstream gave it
+SEAT_KEYS = {"name", "description", "model", "tools", "effort", "memory", "experimental"}
 ROOT_DOCS = ["ROSTER.md", "SOURCES.md", "TRACKER.md", "PREFERENCES.md"]
 COPY_DIRS = ["references", "scripts/asset"]
 RUNTIME_SCRIPTS = ["scripts/kru-store.sh", "scripts/kru-merge-lines.sh"]
@@ -157,7 +161,7 @@ def split_fm(text, where):
         die(f"{where}: frontmatter not closed")
     return text[4:end], text[end + 5:]
 
-def parse_fm(fm):
+def parse_fm(fm, where):
     """top-level keys of a frontmatter block, as strings; block scalars and wrapped values joined."""
     out, key, val = {}, None, []
     def flush():
@@ -168,7 +172,10 @@ def parse_fm(fm):
             else:
                 s = " ".join([first] + rest).strip()
                 if len(s) >= 2 and s[0] == s[-1] and s[0] in "'\"":
-                    s = json.loads(s) if s[0] == '"' else s[1:-1].replace("''", "'")
+                    try:
+                        s = json.loads(s) if s[0] == '"' else s[1:-1].replace("''", "'")
+                    except ValueError as e:
+                        die(f"{where}: {key}: {e}")
                 out[key] = s
     for line in fm.split("\n"):
         m = re.match(r"^([A-Za-z0-9_-]+):\s*(.*)$", line)
@@ -306,7 +313,7 @@ def build_skills(out, root):
                 copy_file(f, out / rel, root, rel)
         rel = skill.relative_to(REPO).as_posix()
         fm_text, body = split_fm(skill.read_text(encoding="utf-8"), rel)
-        fm = parse_fm(fm_text)
+        fm = parse_fm(fm_text, rel)
         if fm.get("name") != sdir.name:
             die(f"{rel}: frontmatter name {fm.get('name')!r} differs from the folder name")
         desc = one_line(fm["description"])
@@ -352,7 +359,10 @@ def build_seats(out, root):
     for f in sorted((REPO / "agents").glob("*.md")):
         rel = f.relative_to(REPO).as_posix()
         fm_text, body = split_fm(f.read_text(encoding="utf-8"), rel)
-        fm = parse_fm(fm_text)
+        fm = parse_fm(fm_text, rel)
+        unknown = sorted(set(fm) - SEAT_KEYS)
+        if unknown:
+            die(f"{rel}: frontmatter {unknown} has no Pi mapping; add it to SEAT_KEYS and build_seats")
         name = fm.get("name", "")
         if name != f.stem:
             die(f"{rel}: frontmatter name {name!r} differs from the file name")
@@ -436,9 +446,11 @@ def build(out, root):
                 shutil.rmtree(old)
             raise
         if old:
-            shutil.rmtree(old)
-    except BaseException:
+            shutil.rmtree(old, ignore_errors=True)
+    except BaseException as e:
         shutil.rmtree(tmp, ignore_errors=True)
+        if isinstance(e, OSError):
+            die(f"{out}: {e}")
         raise
     print(f"built kru-pi {version()} at {out}: {skills} skills, {seats} seats, no hooks")
 
@@ -463,7 +475,7 @@ def check(out):
     if got != src_skills:
         fail(f"skills: built {len(got)}, source has {len(src_skills)}")
     for sk in (out / "skills").glob("*/SKILL.md"):
-        fm = parse_fm(split_fm(sk.read_text(encoding="utf-8"), str(sk))[0])
+        fm = parse_fm(split_fm(sk.read_text(encoding="utf-8"), str(sk))[0], str(sk))
         if fm.get("name") != f"kru:{sk.parent.name}":
             fail(f"{sk.relative_to(out)}: name {fm.get('name')!r}, want kru:{sk.parent.name}")
         if not fm.get("description") or len(fm["description"]) > MAX_DESCRIPTION:
@@ -476,7 +488,7 @@ def check(out):
         fail(f"seats: built {len(seats)}, source has {len(src_seats)}")
     roster = {gateway(x) for x in ROSTER}
     for s in seats:
-        fm = parse_fm(split_fm(s.read_text(encoding="utf-8"), str(s))[0])
+        fm = parse_fm(split_fm(s.read_text(encoding="utf-8"), str(s))[0], str(s))
         where = s.relative_to(out)
         if fm.get("package") != PACKAGE or fm.get("name") != s.stem:
             fail(f"{where}: not registered as {PACKAGE}.{s.stem}")
@@ -495,7 +507,12 @@ def check(out):
     if "| Seat(s) | `model:` |" not in roster_doc:
         fail("ROSTER.md: no seat-to-model table")
     marker = out / MARKER
-    root = json.loads(marker.read_text())["root"] if marker.is_file() else ROOT_TOKEN
+    root = ROOT_TOKEN
+    if marker.is_file():
+        try:
+            root = json.loads(marker.read_text(encoding="utf-8"))["root"]
+        except (ValueError, KeyError, TypeError) as e:
+            fail(f"{MARKER}: unreadable ({e!r})")
     for f in sorted(out.rglob("*")):
         if not f.is_file() or not is_text(f) or f.name == MARKER:
             continue
@@ -522,9 +539,11 @@ def check(out):
 def find_pi():
     named = os.environ.get("PI_BIN")
     if named:
-        if not os.access(named, os.X_OK):
+        # a bare name is looked up on PATH, a path is taken as is; which() rejects a directory
+        found = shutil.which(named)
+        if not found:
             die(f"PI_BIN={named} is not an executable file")
-        return named
+        return found
     return shutil.which("pi")
 
 def live_check(out, pi=None):
@@ -571,7 +590,7 @@ def verify():
             if pi:
                 live_check(out, pi)
     if not pi:
-        print("verify: no Pi CLI found; live-check skipped (set PI_BIN to run it)")
+        print("verify: no Pi CLI found; live-check skipped (set PI_BIN to run it)", file=sys.stderr)
 
 def build_tree_into(out, root):
     out.mkdir(parents=True)
@@ -581,7 +600,7 @@ def build_tree_into(out, root):
 
 def usage(code):
     text = (REPO / "scripts/build-pi.sh").read_text(encoding="utf-8").split("\n")
-    head = [l[2:] for l in text[1:] if l.startswith("#")][:text.index("set -u") - 1]
+    head = [l[2:] for l in itertools.takewhile(lambda l: l.startswith("#"), text[1:])]
     print("\n".join(head), file=sys.stdout if code == 0 else sys.stderr)
     sys.exit(code)
 

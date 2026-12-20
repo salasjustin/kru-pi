@@ -29,9 +29,13 @@ done
 pkg=$(cd "$1" && pwd) || exit 64
 [ -f "$pkg/.kru-pi-build" ] && [ -f "$pkg/package.json" ] || {
   echo "install-pi: $pkg is not a tree built by build-pi.sh" >&2; exit 1; }
-pi=${PI_BIN:-$(command -v pi || true)}
-[ -n "$pi" ] && [ -x "$pi" ] || { echo "install-pi: no Pi CLI (set PI_BIN or put pi on PATH)" >&2; exit 1; }
-mkdir -p "$agent_dir"
+# a bare name is looked up on PATH, a path is taken as is; a directory is never a Pi CLI
+pi=$(command -v -- "${PI_BIN:-pi}" || true)
+[ -n "$pi" ] && [ -f "$pi" ] && [ -x "$pi" ] || {
+  echo "install-pi: no Pi CLI at ${PI_BIN:-pi} (set PI_BIN or put pi on PATH)" >&2; exit 1; }
+# absolute, so the stored relative package path resolves the same way Pi resolves it
+mkdir -p -- "$agent_dir"
+agent_dir=$(cd -- "$agent_dir" && pwd)
 
 # the package list as Pi resolves it, so a rerun installs nothing twice
 listed() { python3 -I - "$agent_dir/settings.json" "$1" <<'PY'
@@ -76,12 +80,14 @@ cfg="$agent_dir/extensions/subagent/config.json"
 mkdir -p "$(dirname "$cfg")"
 python3 -I - "$cfg" <<'PY'
 import json, os, sys, tempfile
-path = sys.argv[1]
+# follow a symlinked config (a dotfiles checkout) and write the file it points at
+path = os.path.realpath(sys.argv[1])
 try:
     cfg = json.load(open(path))
     mode = os.stat(path).st_mode & 0o777
 except FileNotFoundError:
-    cfg, mode = {}, 0o644
+    um = os.umask(0); os.umask(um)
+    cfg, mode = {}, 0o666 & ~um
 cfg.setdefault("parallel", {})
 cfg["parallel"]["concurrency"] = 2
 cfg["globalConcurrencyLimit"] = 2
@@ -105,6 +111,9 @@ try: sys.exit(0 if sys.argv[2] in json.load(open(sys.argv[1])) else 1)
 except (FileNotFoundError, ValueError): sys.exit(1)
 PY
 then echo "$provider: credential configured"
-else echo "$provider: no credential; seats will fail until auth.json has a $provider entry"
+else
+  hint=
+  [ "$provider" = vercel-ai-gateway ] && hint=" or AI_GATEWAY_API_KEY is set where Pi runs"
+  echo "$provider: no credential; seats will fail until auth.json has a $provider entry$hint"
 fi
 echo "installed kru $(tr -d '[:space:]' < "$pkg/VERSION") into $agent_dir"

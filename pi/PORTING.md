@@ -42,6 +42,7 @@ No `hooks/` and no extension ship. Pi has no hook files: its equivalent is a Typ
 | `effort: <level>` | `thinking: <level>` | `max` becomes `xhigh`; no effort, no `thinking` line |
 | `tools: …` | `tools: …` in Pi names | see below. A builder with no tools line gets `read, bash, edit, write, grep, find, ls`, because a pi-subagents tools line is a strict allowlist |
 | `memory:`, `experimental:` | dropped | Claude Code only |
+| any other key | the build stops | a key such as `disallowedTools` narrows a seat; dropping it silently would ship the seat with more tools |
 | | `systemPromptMode: replace`, `inheritProjectContext: true`, `inheritSkills: true` | the seat body is the whole system prompt, as in Claude Code, and the seat still sees the repo's AGENTS.md and the session's skills |
 
 Seat tools, name by name:
@@ -95,15 +96,15 @@ One targeted reword replaces `lead`'s task-tools sentence with a todo file. Each
 2. The built tree, as a local package. Pi loads it in place, so rebuilding the same path updates the install.
 3. `extensions/subagent/config.json`, merged: `parallel.concurrency`, `globalConcurrencyLimit` and `maxActiveAsyncRunsPerSession` at 2, and `scheduledRuns.enabled` off. At most two seats run at once.
 
-It never writes `auth.json` and never changes `defaultProvider` or `defaultModel`. It only reports whether a `vercel-ai-gateway` credential is present. Without one, Pi loads the skills and the seats and fails a seat run with an authentication error. A rerun installs nothing twice.
+It never writes `auth.json` and never changes `defaultProvider` or `defaultModel`. It only reports whether a `vercel-ai-gateway` credential is present: an `auth.json` entry, or `AI_GATEWAY_API_KEY` in the installer's environment. Without one, Pi loads the skills and the seats and fails a seat run with an authentication error. A rerun installs nothing twice.
 
 ## Checks
 
 | Check | What it proves |
 |---|---|
-| `build-pi.sh --check <dir>` | the manifest; no hooks or extensions; every skill built and named `kru:`; descriptions within 1024 characters; 41 seats with `package: kru`, roster models and Pi tool names only; no `memory`, `experimental` or `effort`; the ROSTER table; no `CLAUDE_PLUGIN_ROOT`, Claude model name or backticked Claude Code tool name left; a root note wherever `<plugin-root>` appears |
+| `build-pi.sh --check <dir>` | the manifest and its build marker; no hooks or extensions; every skill built and named `kru:`; descriptions within 1024 characters; 41 seats with `package: kru`, roster models and Pi tool names only; no `memory`, `experimental` or `effort`; the ROSTER table; no `CLAUDE_PLUGIN_ROOT`, Claude model name or alias, or backticked Claude Code tool name left; a root note wherever `<plugin-root>` appears |
 | `build-pi.sh --live-check <dir>` | Pi itself, in a throwaway agent dir, loads the tree over RPC (`get_commands`) and lists every `skill:kru:*` the build wrote |
-| `scripts/build-pi.test.sh` | on the real tree: the layout, byte-identical rebuilds that replace the whole tree, every seat on its own `pi/models.json` row, a readable tree mode. On synthetic seats and files added to a copy (so upstream prose edits can't turn it red): tool, thinking (`max` to `xhigh`), model and root rewrites, the kept vocabulary, a late build failure that keeps the old tree, and each `--check` rule's failing case. The installer and the probe against stub Pis: pin replacement, config merge with the file mode kept, the credential report, `PI_SUBAGENTS_VERSION`, a refused tree that touches nothing, a clean rerun, probe exit codes |
+| `scripts/build-pi.test.sh` | on the real tree: the layout, byte-identical rebuilds that replace the whole tree, every seat on its own `pi/models.json` row, a readable tree mode, a refused foreign directory. On synthetic seats and files added to a copy (so upstream prose edits can't turn it red): tool, thinking (`max` to `xhigh`), root and per-tier model rewrites, the kept vocabulary, the model-map and unknown-key stops, a late build failure that exits 1 and keeps the old tree byte for byte, and a failing case for each `--check` rule. The installer and the probe against stub Pis: pin replacement, config merge with the file mode kept or taken from the umask, the credential report from `auth.json` or `AI_GATEWAY_API_KEY`, `PI_SUBAGENTS_VERSION`, a refused tree or Pi path that touches nothing, a clean rerun with an absolute or relative agent dir, the whole-roster probe, probe exit codes. The rollback when the final rename fails needs fault injection and is not covered |
 | `scripts/probe-pi-models.sh` | each roster model answers through the gateway (needs a credential) |
 
 `scripts/verify.sh` runs `build-pi.sh --verify`, which builds a symbolic and a resolved tree, checks both, and live-checks when a Pi binary is found.
@@ -120,3 +121,4 @@ It never writes `auth.json` and never changes `defaultProvider` or `defaultModel
 - **The `kru:` prefix.** Pi's skill-name rule wants lowercase letters, digits and hyphens, so it logs a warning for each of the 127 `kru:` names and loads them anyway. The prefix stays because every other harness uses it and the OpenBot role filter keys on it. `--live-check` counts loaded skills and does not read these warnings.
 - **Seats start dormant on some models.** Under pi-subagents' automatic tool activation, a session may start with only `subagents_enable`; the model calls it once before the first `subagent` call.
 - **`deepseek/deepseek-v4.1-flash-1214` needs an online catalog.** Pi 1.10.0's bundled model list predates it, so the five seats on it resolve only after Pi has refreshed its model catalog online once (`models-store.json` in the agent dir). `--live-check` runs offline and does not resolve seat models.
+- **`update` names `${CLAUDE_PLUGIN_ROOT}` as a Claude Code term.** Its feature table lists the variable as something Claude Code provides; the build turns it into the package path like every other mention. `update` describes Claude Code, so a Pi session has no use for that row.
