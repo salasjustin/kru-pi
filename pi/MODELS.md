@@ -2,50 +2,57 @@
 
 Every kru seat runs as a pi-subagents agent pinned to one model on the Vercel AI Gateway (Pi provider `vercel-ai-gateway`). `pi/models.json` is the source: `scripts/build-pi.sh` writes each seat's `model:` line from it, rewrites kru's Claude model names in prose to its `prose` entries, and refuses to build when a seat has no row, a row names a seat that does not exist, or a model is outside `roster`.
 
+The lineup matches `kru-opencode`: two Token Pass models, chosen by benchmark score per dollar. Kimi K3.1 Pro carries judgment and vision; DeepSeek V4.1 Flash 1214 carries UI, coding and mechanical seats.
+
 ## Roster
 
-The eight models this fork may use, with prices from the live gateway catalog (`https://ai-gateway.vercel.sh/v1/models`, read 2026-12-20), in USD per million tokens:
+Prices from Token Pass (USD per million tokens):
 
-| Model | Input | Output | Context | Max output | Vision | Notes |
-|---|---|---|---|---|---|---|
-| `zai/glm-5.3` | 1.40 | 4.40 | 1M | 1M | no | software-engineering and agent model |
-| `zai/glm-5.3-flash` | 0.15 | 0.50 | 1M | 131k | yes | small and fast, takes video input too |
-| `moonshotai/kimi-k3` | 3.00 | 15.00 | 1M | 131k | yes | |
-| `moonshotai/kimi-k3.1-pro` | 2.00 | 10.00 | 1M | 262k | yes | strongest reasoning on the roster |
-| `deepseek/deepseek-v4.1-flash` | 0.30 | 1.20 | 1M | 32k | yes | moving alias, routes to the 1214 weights |
-| `deepseek/deepseek-v4.1-flash-1017` | 0.30 | 1.20 | 1M | 262k | yes | October weights |
-| `deepseek/deepseek-v4.1-flash-1214` | 0.25 | 1.00 | 1M | 262k | yes | December weights, parallel tool calls |
-| `amazon/ergo-1.0` | 1.00 | 3.00 | 1M | 131k | no | reasoning effort low to max |
+| Model | Input | Cached input | Output | Context | Max output | Vision | Notes |
+|---|---|---|---|---|---|---|---|
+| `moonshotai/kimi-k3.1-pro` | 2.00 | 0.20 | 10.00 | 1M | 262k | yes | strongest reasoning on the roster |
+| `deepseek/deepseek-v4.1-flash-1214` | 0.15 | 0.003 | 0.60 | 1M | 262k | yes | pinned December weights, fast, parallel tool calls |
 
-## Method
+`pi/models.json` `roster` names only these two, and every seat and prose tier maps to one of them.
 
-Each seat keeps the reasoning level and the capabilities its upstream tier and job need, at the lowest cost that still meets them:
+## Bench evidence (checked 2026-12-31)
 
-1. **Reasoning.** kru's judgment seats (opus, `effort: high`: plan, architecture, code and UX review) set the bar for the whole team, so they get the strongest reasoner, Kimi K3.1 Pro. Builders run on opus upstream too but follow a plan and check their own work against tests, so a strong coding model below the top reasoner is enough.
-2. **Capability.** A seat that reads a mockup, a screenshot or a rendered page needs vision. That rules out GLM-5.3 and Ergo for UI builders, motion and visual or accessibility review.
-3. **Cost.** Among the models that pass 1 and 2, take the cheapest, judged mainly on output price because seats write more than they read.
+Mixed independent and vendor runs; compare within a row, not across harnesses.
+
+| Benchmark | Kimi K3.1 Pro | DeepSeek V4.1 Flash 1214 |
+|---|---|---|
+| AA Intelligence Index v5.1 (max) | **43** | 39.6–40 |
+| Terminal-Bench 4.1 — Vals, mini-SWE-agent | **64.1%** | 44.95% |
+| Terminal-Bench 4.1 — AA (max) | **69.2%** | 55.6% |
+| Terminal-Bench 4.1 — vendor (max) | **68.2%** | 61.1% |
+| Terminal-Bench 4.1 — cost / test (Vals) | $4.57 | **$0.68** |
+| LMArena WebDev (max) | 1682 | **1696** |
+| Vibe Code Bench v1.1.1 — Vals, OpenHands | 71.5% | **72.9%** |
+| AutomationBench-AA v1.5 | 73.3% | **75.8%** |
+| MMMU-Pro (max, no tools) | **84.1%** | ~80.6% (est.) |
+
+Sources: Artificial Analysis model pages and leaderboards, Vals AI leaderboards, the LMArena WebDev leaderboard (Dec 23, 2026 snapshot), Hugging Face model cards for both models, and the Token Pass price table supplied 2026-12-31. Where vendor and independent runs disagree on the same benchmark, both rows are kept rather than averaged.
+
+## Value
+
+DeepSeek is 13x cheaper on input, 17x cheaper on output and 66x cheaper on cached input for 93% of Kimi's AA index. It leads the two on LMArena WebDev (1696), Vibe Code Bench (72.9%) and AutomationBench-AA (75.8%), and Vals reports $0.68 per Terminal-Bench 4.1 task against $4.57 for Kimi.
 
 ## Seats
 
 | Model | Seats | Why |
 |---|---|---|
-| `moonshotai/kimi-k3.1-pro` | planner, architecture-reviewer, code-reviewer, ux-auditor | judgment seats; their calls gate everyone else's work |
-| `moonshotai/kimi-k3.1-pro` | react-ui-builder, svelte-ui-builder, hono-ui-builder, web-components-builder, motion-designer | opus-tier builders that work from mockups and screenshots: the cheapest opus-grade model with vision (Kimi K3 costs more; the flash models are sonnet- and haiku-grade) |
-| `zai/glm-5.3` | better-auth-specialist, chariot-specialist, cloudflare-builder, express-builder, extension-builder, fly-platform-engineer, go-fullstack-builder, hono-builder, nextjs-builder, node-developer, nowpayments-specialist, paypal-specialist, postgres-architect, python-developer, quickbooks-specialist, react-router-builder, sanity-builder, sqlite-architect, stripe-specialist, sveltekit-builder, tanstack-start-builder, turso-specialist, vercel-platform-engineer, zapier-specialist, zig-developer | opus-tier builders with no visual input: a coding and agent model at under half Kimi K3.1 Pro's output price, with a 1M output ceiling for long builds |
-| `deepseek/deepseek-v4.1-flash-1214` | test-writer, toolchain-engineer, vercel-perf-optimizer, visual-reviewer, accessibility-reviewer | sonnet-tier seats with bounded jobs; vision for the two reviewers that read rendered pages |
-| `amazon/ergo-1.0` | conversion-copywriter | read-only prose seat: needs reasoning, not vision or code edits, and costs less than GLM-5.3 |
-| `zai/glm-5.3-flash` | dispatch-auditor | haiku-tier checklist seat: the cheapest model on the roster |
+| `moonshotai/kimi-k3.1-pro` | `planner`, `architecture-reviewer`, `code-reviewer`, `ux-auditor`, `conversion-copywriter` | judgment seats: their calls gate everyone else's work, and they run once per turn; Kimi leads on AA index, Terminal-Bench 4.1 and MMMU-Pro |
+| `moonshotai/kimi-k3.1-pro` | `visual-reviewer`, `accessibility-reviewer` | the two seats that judge rendered screenshots: Kimi leads on MMMU-Pro (83.9 AA / 84.1 vendor) |
+| `deepseek/deepseek-v4.1-flash-1214` | the remaining 34 seats: `react-ui-builder`, `svelte-ui-builder`, `web-components-builder`, `hono-ui-builder`, `motion-designer`, all framework/API/data/auth/payments/platform/tooling seats, `test-writer`, `toolchain-engineer`, `vercel-perf-optimizer` and `dispatch-auditor` | the high-volume builder and execution tier: top of the two on the web/coding/agent boards at a fraction of the token price |
 
-That is 9 + 25 + 5 + 1 + 1 = 41 seats. Seats with an upstream `effort:` keep it as pi-subagents `thinking:` (`max` becomes `xhigh`); the rest run at the model's default.
+That is 7 seats on Kimi K3.1 Pro and 34 on DeepSeek V4.1 Flash 1214. Seats with an upstream `effort:` keep it as pi-subagents `thinking:` (`high` on `planner`, `code-reviewer`, `architecture-reviewer` and `ux-auditor`; `medium` on `toolchain-engineer`, `vercel-perf-optimizer` and `dispatch-auditor`); the rest run at the model's default.
 
-Prose that names a Claude tier maps the same way: Fable and Opus to `moonshotai/kimi-k3.1-pro`, Sonnet to `deepseek/deepseek-v4.1-flash-1214`, Haiku to `zai/glm-5.3-flash`.
+Prose that names a Claude tier maps the same way: Fable and Opus to `moonshotai/kimi-k3.1-pro`, Sonnet and Haiku to `deepseek/deepseek-v4.1-flash-1214`.
 
-## Pins and unused models
+## Pins and spare models
 
-- **`deepseek-v4.1-flash-1214`, not the alias.** The alias moves when DeepSeek ships new weights, which would change a seat's behavior with no commit here. It also caps output at 32k tokens against 262k for the pinned id, and costs more (0.30/1.20 against 0.25/1.00).
-- **`deepseek-v4.1-flash-1017`** carries no seat. It is the rollback pin if the 1214 weights regress: change the five seats' rows to it and rebuild.
-- **`moonshotai/kimi-k3`** carries no seat: Kimi K3.1 Pro is newer, reasons better and is cheaper on both input and output.
-- **The alias** carries no seat for the reasons above. All three stay on the roster so a later remap can use them without a roster change.
+- **`deepseek-v4.1-flash-1214`, not a floating alias.** The pinned id keeps the seat's weights stable and allows the full 262k output ceiling.
+- **Only two models remain on the roster.** GLM-5.4, GLM-5.3-Flash, Kimi K3, the DeepSeek aliases/older weights and Amazon Ergo are off the list: GLM-5.4 and GLM-5.3-Flash lose on score per dollar to DeepSeek, Kimi K3 is older and dearer than K3.1 Pro, and the aliases move weights under the seats.
 
 ## Probes
 
@@ -54,8 +61,6 @@ Prose that names a Claude tier maps the same way: Fable and Opus to `moonshotai/
 ```bash
 PI_BIN=/path/to/pi bash scripts/probe-pi-models.sh --agent-dir ~/.pi/agent
 ```
-
-The first run on 2026-12-20 reached the gateway for all eight ids and got an authentication error back for each one, so the models themselves are not yet confirmed. Rerun it once a credential with quota is in place and record the result here.
 
 ## Remapping
 

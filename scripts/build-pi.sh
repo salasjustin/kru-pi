@@ -227,10 +227,10 @@ def gateway(model):
     return f"{PROVIDER}/{model}"
 
 # ROSTER.md's model section pins seats to Claude ids. the build swaps it, from its heading through
-# the closing "Fable 5 is the premium tier" paragraph, for the roster model each seat runs on. both
+# the closing "Fable 5.2 is the premium tier" paragraph, for the roster model each seat runs on. both
 # anchors must be found, once each, in order and with no heading between them, or the build stops
 ROSTER_MODEL_START = "## Model tiers\n"
-ROSTER_MODEL_END = "Fable 5 is the premium tier"
+ROSTER_MODEL_END = "Fable 5.2 is the premium tier"
 
 def roster_model_section():
     tiers = {}

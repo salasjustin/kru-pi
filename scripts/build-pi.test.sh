@@ -261,12 +261,12 @@ for f in lead:"Keep a running worklist" setup:"The lead's board is user-scoped t
   cp "$sandbox/rw.keep" "$src/skills/$s/SKILL.md"
 done
 cp "$src/ROSTER.md" "$sandbox/roster.keep"
-edit "$src/ROSTER.md" 't.replace("Fable 5 is the premium tier", "Fable 5 is the top tier")'
+edit "$src/ROSTER.md" 't.replace("Fable 5.2 is the premium tier", "Fable 5.2 is the top tier")'
 stops "a ROSTER.md with no end anchor stops the build" "the model section needs one"
 cp "$sandbox/roster.keep" "$src/ROSTER.md"; printf '\n## Model tiers\n' >> "$src/ROSTER.md"
 stops "a ROSTER.md with two start anchors stops the build" "the model section needs one"
 cp "$sandbox/roster.keep" "$src/ROSTER.md"
-edit "$src/ROSTER.md" 't.replace("Fable 5 is the premium tier", "### Upstream note\n\nFable 5 is the premium tier")'
+edit "$src/ROSTER.md" 't.replace("Fable 5.2 is the premium tier", "### Upstream note\n\nFable 5.2 is the premium tier")'
 stops "a heading inside the ROSTER model section stops the build" "a heading sits between"
 cp "$sandbox/roster.keep" "$src/ROSTER.md"
 stop_seat() {  # stop_seat <test name> <message> <seat file name> <seat file text>: that seat alone stops the build

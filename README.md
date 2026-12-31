@@ -48,7 +48,7 @@ bash scripts/verify.sh                                       # every check, the 
 
 ## Models
 
-Every seat runs on one of five of the roster's eight gateway models, chosen by the reasoning and capabilities its job needs and then by price: the planning and review seats and the UI builders on Kimi K3.1 Pro, the other builders on GLM-5.3, the bounded test, toolchain and review seats on DeepSeek V4.1 Flash (pinned weights), the copywriter on Ergo, and the dispatch checklist on GLM-5.3 Flash. `pi/MODELS.md` has the full table, prices and reasons. To move a seat, edit `pi/models.json` and rebuild.
+Seats run on two Vercel Token Pass models, picked by benchmark score per dollar: the five judgment seats (`planner`, `architecture-reviewer`, `code-reviewer`, `ux-auditor`, `conversion-copywriter`) and two vision seats (`visual-reviewer`, `accessibility-reviewer`) on `moonshotai/kimi-k3.1-pro`; the other 34 builders, tooling, test and checklist seats on `deepseek/deepseek-v4.1-flash-1214`. That is the same lineup as `kru-opencode`. `pi/MODELS.md` has the bench table, prices and reasons. To move a seat, edit `pi/models.json` and rebuild.
 
 ## Keeping up with kru
 
