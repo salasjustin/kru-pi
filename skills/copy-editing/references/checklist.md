@@ -1,3 +1,4 @@
+<!-- the zeugma, one-wording and cold-read lines are adapted from `Leonxlnx/taste-skill` (main, sha bada7b7) → upstream `references/writing.md`, `references/copy.md` and `references/copy-voice.md`, MIT © 2026 Leonxlnx. -->
 # Copy Editing Checklist
 
 Use this checklist alongside the Seven Sweeps Framework (see SKILL.md) as a final QA pass before delivering edited copy.
@@ -39,6 +40,7 @@ Decide what you were handed before running any sweep. The mode sets how much you
 - [ ] No jargon without explanation
 - [ ] Pronouns have clear references
 - [ ] No sentences trying to do too much
+- [ ] Where one verb governs two objects, it fits each one
 
 ## Voice & Tone (Sweep 2)
 
@@ -59,7 +61,7 @@ Decide what you were handed before running any sweep. The mode sets how much you
 - [ ] Claims are substantiated
 - [ ] Social proof is specific and attributed
 - [ ] Numbers and stats have sources
-- [ ] No unearned superlatives
+- [ ] No unearned superlatives; a superlative is in a named source's words, or narrow and proved on the page
 
 ## Specificity (Sweep 5)
 
@@ -77,10 +79,10 @@ Decide what you were handed before running any sweep. The mode sets how much you
 
 ## Zero Risk (Sweep 7)
 
-- [ ] Objections addressed near CTA
+- [ ] The one objection that stops most readers is cleared in one claim; the others are answered where they act
 - [ ] Trust signals present
 - [ ] Next steps are crystal clear
-- [ ] Risk reversals stated (guarantee, trial, etc.)
+- [ ] A risk reversal (guarantee, trial) is stated where it clears that objection
 
 ## AI Tells
 
@@ -99,3 +101,6 @@ Decide what you were handed before running any sweep. The mode sets how much you
 - [ ] Consistent formatting
 - [ ] Links work (if applicable)
 - [ ] Core message preserved through all edits
+- [ ] Each repeated fact (a time, a price, an address) has one value and one wording
+- [ ] Headings read alone, in order, make the argument
+- [ ] Cold read done: the six questions answered from the text alone

@@ -12,13 +12,17 @@ disable-model-invocation: true
        target removed; the audit names 1.4.3, 1.4.11 and 2.4.13 unassessed. 2.4.7, 2.4.11 and forced-colors stay assessed.
      - hit areas: 2.5.8 is the AA finding, 44×44 a recommendation; an icon button is the bare glyph and its hit area
        is an invisible overlay (a pseudo-element), so upstream's "44px box" alternative is dropped.
-     - forms: `reference/forms.md` points at `ui-patterns` → `reference/forms-and-mutations.md` for every rule that entry owns,
+     - forms: *Errors that announce* keeps focus on the button when the first error is reported there; `reference/forms.md`
+       points at `ui-patterns` → `reference/forms-and-mutations.md` for every rule that entry owns,
        and keeps the `autocomplete` and `inputmode` tables, never blocking paste, `novalidate` and labels.
+     - announcements: a change the screen shows without text is announced in visually hidden text, never an added visible line (`reference/screen-readers.md`).
      - sibling routes: upstream's `better-*` skills are pointed at this team's owners (`ux-copy`, `composition`,
        `design-system`, `review-animations` / `motion`, `visual-review`) or dropped.
      - kept from the earlier copy: measured evidence through `local-browser`, static audits marking rendered
        criteria not verified, the tracker wiring through `TRACKER.md`, and the builders carrying `ark-ui`.
      - `reference/reporting.md` is the Output template, which the `accessibility-reviewer` seat copies verbatim.
+     - two upstream additions from sha 2c72762dbc0c87b787ee4ec3e8c9de2579e57c5a are carried ahead of a full re-sync: `outline-hidden`
+       in the ring-removal row and the scroll-container row, here and in `reference/focus-and-keyboard.md`.
      re-sync: re-download the pinned folder from https://github.com/jakubkrehel/skills, diff against this copy, re-apply the adaptations above. -->
 
 # Accessibility review
@@ -49,7 +53,7 @@ Style `:focus-visible`, not bare `:focus`. Keyboard users get a ring and mouse u
 
 A custom ring is the project's focus token (the design's ring, Radix step 8), never a hard-coded colour. Judge it present and visible in every state, with nothing suppressing, clipping or covering it; whether its colours reach any ratio is the design's. Never use `outline: none` without a replacement, and preserve system colors in forced-colors mode.
 
-A focused element must never sit fully hidden behind a sticky header, footer or banner (2.4.11). Pad the scroller by the sticky chrome's height; the fix is `modern-css` → `reference/defensive.md` → *A sticky header sets the page's scroll padding*. Recipes are in [reference/focus-and-keyboard.md](reference/focus-and-keyboard.md).
+A focused element must never sit fully hidden behind anything pinned (2.4.11): a page header, footer or banner, or a card, toolbar or table column that sticks inside the content. Tab forwards and backwards past each one. The fix is `modern-css` → `reference/defensive.md` → *A scroller pads by whatever is pinned in it*. Recipes are in [reference/focus-and-keyboard.md](reference/focus-and-keyboard.md).
 
 ## Full keyboard support
 
@@ -81,7 +85,7 @@ Give fields about the user a valid `autocomplete` token. Add a descriptive `name
 
 ## Errors that announce
 
-Mark failing fields `aria-invalid="true"`, point `aria-describedby` at the inline error text and focus the first invalid field. When submit validates, how an error is placed, and what a pending submit does are `ui-patterns` rules, pointed to from [reference/forms.md](reference/forms.md).
+Mark failing fields `aria-invalid="true"`, point `aria-describedby` at the inline error text and focus the first invalid field, unless the first error is reported at the button. When submit validates, how an error is placed, and what a pending submit does are `ui-patterns` rules, pointed to from [reference/forms.md](reference/forms.md).
 
 ## Accessible names everywhere
 
@@ -93,7 +97,7 @@ Status needs a redundant cue: an icon or text alongside the color (1.4.1). Only 
 
 ## Honor prefers-reduced-motion
 
-Wrap movement, scale and blur in `@media (prefers-reduced-motion: no-preference)` so they are opt-in. Opacity fades, loading spinners, instant state changes and a brief press scale stay outside it. Under reduced motion, replace slides and scales with opacity cross-fades, and kill parallax and autoplay entirely. See [reference/motion-and-zoom.md](reference/motion-and-zoom.md).
+Wrap movement, scale and blur in `@media (prefers-reduced-motion: no-preference)` so they are opt-in. Opacity fades, loading spinners, instant state changes and a brief press scale stay outside it. Under reduced motion, replace slides and scales with opacity cross-fades, and kill parallax and autoplay entirely. A spinner that stands still under the preference passes only on the terms in `motion` → *Gate motion behind the reduced-motion preference*. See [reference/motion-and-zoom.md](reference/motion-and-zoom.md).
 
 ## Nothing the user needs runs on a timer
 
@@ -101,7 +105,7 @@ Moving, blinking or scrolling content needs a visible pause control once it last
 
 ## Announce dynamic content
 
-Three mechanisms, three jobs. `aria-describedby` carries field-specific validation. A polite live region (`role="status"`) carries non-urgent updates not tied to a control, such as toasts and result counts. `role="alert"` carries urgent untied errors and nothing else.
+Three mechanisms, three jobs. `aria-describedby` carries field-specific validation. A polite live region (`role="status"`) carries non-urgent updates not tied to a control, such as toasts and result counts. `role="alert"` carries urgent errors not tied to a field, including one at the button that was pressed, and nothing else.
 
 Repeated polite announcements need a stable empty region rendered before its text updates. Dynamically inserted alerts vary in support, so test them on the screen readers you target. See [reference/screen-readers.md](reference/screen-readers.md).
 
@@ -121,10 +125,12 @@ Text must survive 200% resize (1.4.4), and the page must reflow at 320px width w
 
 | Pattern | Fix |
 | --- | --- |
-| `outline: none` or `outline-none` with no `focus-visible` replacement nearby | Restore the browser ring or add the design's focus token |
+| `outline: none`, `outline-none` or `outline-hidden` with no `focus-visible` replacement nearby | Restore the browser ring or add the design's focus token |
 | `<div onClick` or `<span onClick` | Use `<button>`, or `<a href>` when it navigates |
 | `role="button"` or `role="tab"` with no `onKeyDown` | Use the native element, or implement the APG key map |
 | `tabIndex={1}` or any positive `tabindex` | Fix the DOM order and use `0` |
+| A container that scrolls (`overflow`, `overflow-x` or `overflow-y` set to `auto` or `scroll`, and its content overflows) with no focusable child | `tabindex="0"`, `role="region"` and an accessible name (2.1.1) |
+| A press-and-hold action (`:active` fill, a `pointerdown` timer) with no other path | Give it a path with no hold: one press of Space or Enter, or one screen-reader click, opens a confirm step. A held key is itself a timing requirement (2.1.1) |
 | `disabled={!isValid}` on a submit button (a recommendation, never `HIGH`) | Keep it enabled and validate on submit |
 | `{msg && <div role="status">`, region mounted with its text | Render the empty region first and update its text |
 | `aria-live="assertive"` on a success toast | `role="status"` |

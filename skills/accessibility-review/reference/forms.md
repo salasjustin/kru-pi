@@ -1,3 +1,4 @@
+<!-- the non-credential autofill line in *Autocomplete and input types* is technique adapted from `vercel-labs/web-interface-guidelines` (main, sha 434b7f91364665f2f733b310ec54809bf8f37937) → `README.md`, MIT © 2025 Vercel Labs. -->
 # Forms
 
 Labels, error wiring, autocomplete, input types and submit behavior. The behavior rules live in `skills/ui-patterns/reference/forms-and-mutations.md`; this file keeps what that one lacks.
@@ -21,7 +22,7 @@ Clicking "Send me updates" toggles the checkbox, with no dead zone between them.
 
 ## Error messaging
 
-When validation runs, where focus goes, and where the error sits are `ui-patterns` rules: `skills/ui-patterns/reference/forms-and-mutations.md` → *A form's first validation pass is its submit; the correction pass is on change*, *A failed submit moves focus to the first invalid field*, *A field reads label, hint, control, error* and *A field's error is the predicate its label completes*. The ARIA wiring this audit checks:
+When validation runs, where focus goes, and where the error sits are `ui-patterns` rules: `skills/ui-patterns/reference/forms-and-mutations.md` → *A form's first validation pass is its submit; the correction pass is on change*, *A failed submit moves focus to the first invalid field*, *A field reads label, hint, control, error*, *An error sits closer to what caused it than to anything else* and *A field's error is the predicate its label completes*. The ARIA wiring this audit checks:
 
 ```html
 <label for="email">Email</label>
@@ -32,12 +33,12 @@ When validation runs, where focus goes, and where the error sits are `ui-pattern
   aria-invalid="true"
   aria-describedby="email-error"
 />
-<p id="email-error">Email is missing the @.</p>
+<p id="email-error">include an @</p>
 ```
 
 - `aria-invalid="true"` on the failing field, removed once fixed.
 - `aria-describedby` links the field to its inline error so screen readers announce it with the field. A hint is tied the same way (`ui-patterns` → *An explanation goes on screen; `aria-describedby` points the control at it*).
-- An error is text, never a red border alone, which is a color-only cue (1.4.1).
+- An error is text, never a red border alone, which is a color-only cue (1.4.1). The words are the cue, so the message passes with no icon, and adding one is never the fix (`ui-patterns` → *An error message on a form takes no icon*).
 - Put `novalidate` on the `<form>` when you render your own errors. Otherwise native validation blocks the submit event before they run.
 - Accept free text and validate after. Never reject or strip keystrokes as the user types. A display mask that keeps the typed value (a thousands separator) is `ui-patterns`' (*A money field formats as it is typed*). Trim values before validating, because autocomplete and text expansion add trailing spaces.
 
@@ -69,10 +70,12 @@ Correct `type` and `inputmode` pick the right mobile keyboard:
 
 Disable spellcheck on emails, codes and usernames: `spellcheck="false"`.
 
+Keep password managers off fields that aren't credentials. A search box, filter or promo-code field never takes a `name` or `id` like `password`, and sets the `autocomplete` token it is, or `off`, so no fill overlay covers it. A recommendation, not a criterion.
+
 Never block paste (no `onPaste` that prevents default, no `autocomplete="off"` on passwords): users paste passwords and one-time codes. A password or code field that blocks paste fails 3.3.8 Accessible Authentication (Minimum); elsewhere it is a recommendation.
 
 ## Submit behavior
 
 - Keep submit enabled until the request starts. A pending control is held with `aria-disabled`, never native `disabled`, and its label stays beside the spinner: `ui-patterns` → `reference/forms-and-mutations.md` → *The control that caused the mutation reports its outcome*.
-- Announce results through a live region that is rendered while empty: *A live region stays rendered while it is empty* in the same file ([screen-readers.md](screen-readers.md) for the choice of mechanism). On failure, focus the first invalid field, which is itself the announcement. Reserve `role="alert"` for form-level errors not tied to a field.
+- Announce results through a live region that is rendered while empty: *A live region stays rendered while it is empty* in the same file ([screen-readers.md](screen-readers.md) for the choice of mechanism). On failure, focus the first invalid field, which is itself the announcement. Where the first error is reported at the button, focus stays there (`ui-patterns` → *An error sits closer to what caused it than to anything else*) and a live region, or an inserted `role="alert"` you have tested, announces it. Reserve `role="alert"` for form-level errors not tied to a field.
 - Warn on unsaved changes before navigation. A re-render or hydration must never reset a field's typed value or move focus out of it.

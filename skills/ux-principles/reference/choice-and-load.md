@@ -24,7 +24,7 @@ How much is being asked of working memory at this step? These entries catch the 
 **Principle:** a long undifferentiated list or number string is broken into labeled or visually separated chunks before it reaches the user.
 **Mechanism:** Miller's law — working memory holds a small number of *chunks*, not a small number of *items*; grouping trades many items for few chunks, which is what actually helps, not raw list length. The "7±2" figure gets misquoted as "keep every list under 7 items" — it isn't a UI list-length rule, it was a measure of short-term recall span, and most on-screen lists are scanned and filtered, not memorized, so the count itself rarely matters. What matters is whether related items are grouped.
 **Code signal:**
-  - a flat `<ul>`/`<li>` or `.map()` rendering 10+ items with no group headers, dividers, or `<section>` boundaries between related runs
+  - a flat `<ul>`/`<li>` or `.map()` rendering 10+ items with no group headers, wider gaps, or `<section>` boundaries between related runs
   - a card/account/confirmation number rendered as one unbroken string with no space, dash, or grouping markup (`1234567890123456` vs `1234 5678 9012 3456`)
   - a form with 15+ fields in a single unsegmented block, no `<fieldset>`/section splitting related inputs
 **Fix:** insert group headers or `<fieldset>` boundaries around related items; chunk digit strings in the format the user would write them by hand.
@@ -42,7 +42,7 @@ How much is being asked of working memory at this step? These entries catch the 
   - an "Advanced"/"More options" section rendered inline and expanded by default instead of behind a `<details>`, accordion, or collapsed toggle
   - a settings/create form rendering every field from a schema with no `advanced`/`optional`-style flag consulted for default visibility
   - a create/edit dialog with 20+ simultaneously visible fields where most carry a rarely-changed or blank default
-**Fix:** collapse rare/advanced fields behind a disclosure control, default collapsed, and let the common path stay short.
+**Fix:** collapse rare/advanced fields behind a disclosure control, default collapsed, and let the common path stay short. Text that isn't for this person at this step moves to where it is: `ui-patterns` → `reference/text-and-icons.md` → *Explanatory prose enters on request, and the request is a defect report*.
 **Applies when:** inverts for expert-only tools — Cooper's *About Face* argues persistent visibility is correct when the entire audience is power users who pay the scan cost once and then benefit from not clicking to reveal it every time. Krug's version applies to general/mixed-audience flows; state which audience the screen has before flagging this.
 **Detect:** HEURISTIC — "advanced/rare" is a judgment on how often a field is used, which the code doesn't state on its own; report as a question unless the code carries an explicit flag (`advanced`, `optional`) that visibility ignores.
 **Source:** *Don't Make Me Think*, ch. 5 · https://www.nngroup.com/articles/progressive-disclosure/ (2006)
@@ -58,7 +58,7 @@ How much is being asked of working memory at this step? These entries catch the 
   - several similarly-worded CTAs or plan/tier cards where the option intended for most users is not first in DOM order
   - a search/results list rendered in raw insertion or alphabetical order when a relevance or popularity signal exists elsewhere in the same payload and goes unused
 **Fix:** sort by likelihood/recommendation, or mark one option explicitly "recommended" and place it first.
-**Applies when:** inverts where order is externally mandated — alphabetical country/state pickers, legally required disclosure ordering. Flag as a question there, not a defect.
+**Applies when:** inverts where order is externally mandated — alphabetical country/state pickers, legally required disclosure ordering. Flag as a question there, not a defect. A list of records people work through isn't a choice: `ui-patterns` → `reference/lists-and-rows.md` → *A list people work through opens on what needs them* orders it.
 **Detect:** HEURISTIC — "most likely to be correct" is a judgment on user intent the code doesn't state; report as a question, citing the actual sort/order source as evidence.
 **Source:** *Don't Make Me Think*, ch. 1 · https://www.nngroup.com/articles/ten-usability-heuristics/ (1994, rev. 2024)
 

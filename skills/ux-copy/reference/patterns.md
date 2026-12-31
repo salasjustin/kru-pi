@@ -1,3 +1,4 @@
+<!-- the language-from-settings paragraph in *Locale formatting* is technique adapted from `vercel-labs/web-interface-guidelines` (main, sha 434b7f91364665f2f733b310ec54809bf8f37937) → `README.md`, MIT © 2025 Vercel Labs. -->
 # Copy patterns
 
 Templates for destructive flows and status copy, and recipes for plurals and locale formatting.
@@ -10,7 +11,7 @@ Templates for destructive flows and status copy, and recipes for plurals and loc
 | Irreversible, one item | Title: "Delete 'Q3 report'?" Body: "This permanently deletes the report and its 4 comments." Buttons: `Delete report`, `Cancel` |
 | Irreversible, many items | Title: "Delete 12 files?" Body: "You can't undo this." Buttons: `Delete 12 files`, `Cancel` |
 | Affects other people | Body names who: "The 8 members of Design lose access." |
-| Account, workspace or repository | Field label: "Type 'acme-web' to confirm". The button stays disabled until it matches |
+| Account, workspace or repository | Field label: "Type `harbor-dental` to confirm". The name is marked, never quoted, in the label and wherever else the dialog says it (`ui-patterns` → `reference/text-and-icons.md` → *A value the reader must match exactly stands out in its sentence*). The button stays disabled until it matches |
 
 An undo toast carries an action, so how long it stays on screen is `accessibility-review`'s.
 
@@ -23,10 +24,12 @@ The control the person pressed carries its own `Save`, `Saving…`, `Saved` in p
 | In progress | Verb in `-ing` plus the object | "Saving changes…", "Loading invoices…" |
 | Done | Object plus past-tense verb, no "successfully" | "Changes saved", "Invite sent to sam@example.com" |
 | Failed | What didn't happen, then the next step | "Changes not saved. Check your connection and try again." |
-| Unavailable | Why, and what unlocks it, beside the control | "Add a payment method to publish" |
+| Locked, and the reader can unlock it | What unlocks it, beside the control | "Add a payment method to publish" |
 | Partial | Counts for both outcomes | "9 of 12 files uploaded. Retry 3 failed files" |
 
 Keep the in-progress and done strings parallel, so "Saving changes…" resolves to "Changes saved".
+
+What the reader can't unlock mostly gets no string: `ui-patterns` → `reference/text-and-icons.md` → *What this person can't have is left off their screen*.
 
 ## Plurals and placeholders
 
@@ -56,3 +59,5 @@ Never hand-build a number, date or list. Pass the user's locale to `Intl`:
 | List | `new Intl.ListFormat(locale, { type: "conjunction" })` | `Ana, Ben, and Cy` |
 
 `Intl.ListFormat` follows each locale's own comma and conjunction rules, so never join names with `", "` and `" and "` by hand.
+
+The locale comes from the reader's language settings (`Accept-Language` on the server, `navigator.languages` in the browser) with a visible way to change it, never from IP or GPS: a traveller, a VPN user or a bilingual region otherwise gets a language they didn't choose.

@@ -1,3 +1,4 @@
+<!-- the diagonal-submenu signal in *The clickable area is the whole thing that looks clickable* is technique adapted from `vercel-labs/web-interface-guidelines` (main, sha 434b7f91364665f2f733b310ec54809bf8f37937) → `README.md`, MIT © 2025 Vercel Labs. The entry-form signal in *Don't make the user do the system's bookkeeping* is adapted from `Leonxlnx/taste-skill` (main, sha bada7b7) → upstream `references/sections-library.md`, MIT © 2026 Leonxlnx. -->
 # Signifiers & affordances
 
 Does the control announce what it does, before anyone clicks it? These are the highest-yield entries in the corpus: an affordance defect is almost always visible in the markup, which makes this the group with the most `STATIC` tiers.
@@ -55,8 +56,8 @@ Does the control announce what it does, before anyone clicks it? These are the h
 **Code signal:**
   - a toggle/tab/filter whose active styling is applied by a parent, with no `aria-pressed`, `aria-selected`, `aria-expanded`, or `data-state` on the control
   - state conveyed by colour alone — an active class that changes only `color` or `background`, with no border, icon, ground, text or ARIA-state change (not weight: a weight change re-measures the label, `ui-patterns` → `reference/lists-and-rows.md` → *A row's active or open state never changes the label's width*)
-  - a disabled control rendered with `disabled` and no adjacent explanation of *why*
-**Fix:** put the state on the control (`data-state` / the appropriate ARIA state) and give it a non-colour cue; for disabled, render the reason next to it.
+  - a disabled control the person can enable, with nothing on the screen showing what enables it
+**Fix:** put the state on the control (`data-state` / the appropriate ARIA state) and give it a non-colour cue; for a disabled control the person can enable, show what enables it next to it, in words only where the screen doesn't already show it. One they can't enable is left out, or keeps its place in a set drawn whole (`ui-patterns` → `reference/text-and-icons.md` → *What this person can't have is left off their screen*).
 **Detect:** STATIC
 **Source:** *10 Usability Heuristics* (visibility of system status; recognition rather than recall) · https://www.nngroup.com/articles/ten-usability-heuristics/ (1994, rev. 2024)
 
@@ -70,7 +71,8 @@ Does the control announce what it does, before anyone clicks it? These are the h
   - a card or row rendered as clickable-looking while only its title text is inside the `<a>`/`<button>`
   - an icon button whose hit area is only the glyph's bounds, or that gets its hit area from visible padding or a fill around the glyph instead of an invisible overlay (a pseudo-element) on the control
   - a label rendered as a sibling of its input with no `htmlFor`/`for` association
-**Fix:** move the interactive element outward so it encloses the full visual affordance; grow an icon button's hit area with an invisible overlay (a pseudo-element) on the control, never with visible padding.
+  - a submenu closed on its parent item's `pointerleave`/`mouseleave` with no close delay and no safe triangle
+**Fix:** move the interactive element outward so it encloses the full visual affordance; grow an icon button's hit area with an invisible overlay (a pseudo-element) on the control, never with visible padding. A hover submenu stays open while the pointer travels toward it: a safe triangle from the pointer to the submenu's near edge, or a short close delay.
 **Applies when:** cards containing *multiple* independent destinations are the exception — nesting them inside one big link makes the inner ones unreachable. Use one primary link plus explicit secondary links.
 **Detect:** STATIC
 **Source:** *Laws of UX* (Fitts's law) · https://lawsofux.com/fittss-law/ (2020)
@@ -101,10 +103,11 @@ Does the control announce what it does, before anyone clicks it? These are the h
   - primary navigation rendered below the fold or after the main content in source order
   - a cancel/confirm pair in the reverse of the platform's order, or a submit button that isn't last in the form
   - search rendered as a control that doesn't accept typed input directly
-**Fix:** adopt the conventional placement and ordering; if a deviation is deliberate, it should be a recorded decision, not an accident.
-**Applies when:** deviation is defensible for a genuinely novel interaction with no established convention — rare, and never true of nav, search, or form submission.
-**Detect:** HEURISTIC — conventionality is a judgment about the user's world, not a fact in the file. Report as a question.
-**Source:** *Laws of UX* (Jakob's law) · https://lawsofux.com/jakobs-law/ (2020)
+  - a control drawn as one kind and wired as another: an accordion header, or a row with a chevron or a plus sign, whose press changes a panel somewhere else (a record in a list that opens in the pane beside it isn't one)
+**Fix:** adopt the conventional placement and ordering, and draw the control whose usual behaviour is the one wanted: content that unfolds under its own header is an accordion; a few fixed names that change one panel are tabs, with the chosen name marked and no chevron; rows of records that open in a pane beside them stay a list, with the open row marked. If a deviation is deliberate, it should be a recorded decision, not an accident.
+**Applies when:** deviation is defensible for a genuinely novel interaction with no established convention — rare, and never true of nav, search, form submission, or a control that looks like a common one.
+**Detect:** HEURISTIC — conventionality is a judgment about the user's world, not a fact in the file. Report as a question, except a control wired as another kind, which the file shows.
+**Source:** *Laws of UX* (Jakob's law) · https://lawsofux.com/jakobs-law/ (2020) · https://www.w3.org/WAI/ARIA/apg/patterns/accordion/, https://www.w3.org/WAI/ARIA/apg/patterns/tabs/ (what each one does)
 
 ---
 
@@ -117,6 +120,7 @@ Does the control announce what it does, before anyone clicks it? These are the h
   - a confirmation or success screen that displays an identifier the user must copy to use on the next screen
   - a required field whose value is derivable from another field already submitted
   - a flow that re-asks for input after a validation failure instead of preserving what was entered
+  - a short entry form (dates, guests or plan in a hero) whose submit opens the full form blank, with no query parameter or state carrying the picks into it
 **Fix:** prefill from what's known, carry the value forward through the flow, or derive it — and preserve submitted input across a failed validation.
 **Detect:** HEURISTIC — needs knowledge of what the system already holds; confirm against the loader/session shape before reporting.
 **Source:** *About Face*, ch. 11 · https://www.nngroup.com/articles/ten-usability-heuristics/ (1994, rev. 2024)

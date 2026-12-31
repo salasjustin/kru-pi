@@ -2,17 +2,24 @@
 name: copy-editing
 description: Line-edit existing marketing copy when the task asks to tighten, proofread, or refresh shipped page copy — not a new page from scratch.
 metadata:
-  version: 2.2.1
+  version: 2.2.5
 ---
 
-<!-- vendored from `coreyhaines31/marketingskills` (main, sha 15b38b5) → `skills/copy-editing`.
+<!-- vendored from `coreyhaines31/marketingskills` (main, sha 59619f9) → `skills/copy-editing`.
      Corey Haines is a recognized SaaS-marketing authority; no first-party source exists for
      conversion copy-editing, so this curated community skill is the backing (same tier as the
      mattpocock pack). User-invoked line-edit pass (`skills/copy-editing/SKILL.md` (PM loads when the task names it), runs inline) — on-page copy
      that ships in the build, NOT channels/campaigns. Kept verbatim; cross-skill mentions (marketing-psychology/
      ab-testing) point at unvendored marketing skills and degrade gracefully.
      re-sync: re-download SKILL.md + references/* from the raw source.
-     description trimmed locally — keep on re-sync. -->
+     description trimmed locally — keep on re-sync.
+     Local additions, keep on re-sync: the zeugma check, *Page-Level Checks* and *Cold Read and Sameness*
+     are adapted from `Leonxlnx/taste-skill` (main, sha bada7b7) → upstream `references/writing.md`,
+     `references/copy.md`, `references/copy-moves.md` and `references/copy-voice.md`, MIT © 2026 Leonxlnx.
+     Local changes, keep on re-sync: *Sweep 6* names what staying as they are costs, where upstream says fear of
+     missing out. *Sweep 7* and its checklist lines clear the one objection that stops most readers on the page and
+     send the rest to where they act, where upstream answers every objection on the page. The cold read asks what the
+     page wants and why the reader would do it, never what is missing. -->
 
 # Copy Editing
 
@@ -49,6 +56,7 @@ Edit copy through seven sequential passes, each focusing on one dimension. After
 - Jargon or insider language
 - Ambiguous statements
 - Missing context
+- One verb serving two objects it doesn't fit ("We roast beans and your expectations"): check the verb against each object alone
 
 **Common clarity killers:**
 - Sentences trying to say too much
@@ -107,7 +115,7 @@ For every statement, ask "Okay, so what?" If the copy doesn't answer that questi
 
 ❌ "Our platform uses AI-powered analytics"
 *So what?*
-✅ "Our AI-powered analytics surface insights you'd miss manually, so you can make better decisions in half the time"
+✅ "Our AI-powered analytics surface insights you'd miss manually, so you can make better decisions in `[NEED: verified time savings from customer data]`"
 
 **Common So What failures:**
 - Feature lists without benefit connections
@@ -170,15 +178,15 @@ For every statement, ask "Okay, so what?" If the copy doesn't answer that questi
 - Round numbers that feel made up
 - Missing details that would make it real
 
-**Specificity upgrades:**
+**Specificity upgrades (replace only with verified numbers — never invent a metric; see the [FTC Policy Statement Regarding Advertising Substantiation](https://www.ftc.gov/legal-library/browse/ftc-policy-statement-regarding-advertising-substantiation)):**
 
-| Vague | Specific |
-|-------|----------|
-| Save time | Save 4 hours every week |
-| Many customers | 2,847 teams |
-| Fast results | Results in 14 days |
-| Improve your workflow | Cut your reporting time in half |
-| Great support | Response within 2 hours |
+| Vague | Specific (with required source) |
+|-------|---------------------------------|
+| Save time | Save `[NEED: verified hours/week from customer study or telemetry]` |
+| Many customers | `[NEED: verified active customer count from CRM/billing]` teams |
+| Fast results | Results in `[NEED: verified median time-to-value from onboarding data]` |
+| Improve your workflow | Cut reporting time by `[NEED: verified % from benchmark or case study]` |
+| Great support | Response within `[NEED: verified SLA or median first-response time]` |
 
 **Common specificity issues:**
 - Adjectives doing the work nouns should do
@@ -189,8 +197,8 @@ For every statement, ask "Okay, so what?" If the copy doesn't answer that questi
 **Process:**
 1. Highlight vague words and phrases
 2. Ask "Can this be more specific?"
-3. Add numbers, timeframes, or examples
-4. Remove content that can't be made specific (it's probably filler)
+3. Replace with verified numbers, timeframes, or examples — if the fact isn't available, mark `[NEED: ...]` instead of inventing one
+4. Remove content that can't be backed or made concrete (it's probably filler)
 
 **After this sweep:** Return to Prove It, So What, Voice and Tone, then Clarity.
 
@@ -209,7 +217,7 @@ For every statement, ask "Okay, so what?" If the copy doesn't answer that questi
 **Emotional dimensions to consider:**
 - Pain of the current state
 - Frustration with alternatives
-- Fear of missing out
+- What staying as they are costs them, with its source
 - Desire for transformation
 - Pride in making smart choices
 - Relief from solving the problem
@@ -233,16 +241,16 @@ For every statement, ask "Okay, so what?" If the copy doesn't answer that questi
 
 ### Sweep 7: Zero Risk
 
-**Focus:** Have we removed every barrier to action?
+**Focus:** Does anything on the page stop the reader from acting?
 
 **What to check:**
 - Friction near CTAs
-- Unanswered objections
+- An unanswered objection that stops most readers from acting at all
 - Missing trust signals
 - Unclear next steps
 - Hidden costs or surprises
 
-**Risk reducers to look for:**
+**What can clear that one objection:**
 - Money-back guarantees
 - Free trials
 - "No credit card required"
@@ -259,9 +267,9 @@ For every statement, ask "Okay, so what?" If the copy doesn't answer that questi
 
 **Process:**
 1. Focus on sections near CTAs
-2. List every reason someone might hesitate
-3. Check if the copy addresses each concern
-4. Add risk reversals or trust signals as needed
+2. List the reasons someone might hesitate, and mark the one that stops most readers from acting at all, if there is one
+3. Clear that one in one short claim, with its proof
+4. Check that the step where each of the others comes up (the form, the checkout, a help page) answers it, and report the ones it doesn't. Suggest cutting a section that only answers them, unless visitors came to weigh it (questions about the plans on a pricing page); the owner decides
 
 **After this sweep:** Return through all previous sweeps one final time: Heightened Emotion, Specificity, Prove It, So What, Voice and Tone, Clarity.
 
@@ -369,6 +377,12 @@ Use these for faster reviews when a full seven-sweep process isn't needed.
 - Logical flow between paragraphs
 - White space for scannability
 
+### Page-Level Checks
+
+- **Headings read alone.** Read every heading in order with nothing else. They should make the argument (the join test in `landing-page`); a plain label heading is read as the claim line under it. Two headings never share a key phrase, neighbours never share a noun, and they don't all have one shape.
+- **One wording per fact.** An opening time, a price or an address has one value and one wording everywhere it repeats. Two wordings read as two facts, and one of them goes stale.
+- **Superlatives are attributed or proved.** "Best" or "favorite" only in a named source's words, quoted as written, or narrow and proved by the line beside it.
+
 ### AI-Tell Check
 
 Run this on every edit, after the sweeps. A reader who spots an AI tell tends to doubt the claims around it. The shape of a sentence gives it away more than any word does.
@@ -391,7 +405,14 @@ Run this on every edit, after the sweeps. A reader who spots an AI tell tends to
 
 **Leave these alone:** FAQ questions, a single "No card required" by the CTA, a list of three when there really are three features, and a clause after a comma that adds a new fact ("Imports run nightly, keeping your existing IDs").
 
-For the full blacklist with examples, use the **copywriting** skill's AI-tells reference.
+For the full blacklist with examples, use the **copywriting** skill's AI-tells reference. After the fixes, check its *Over-Correction* table for the habit that replaced each tell.
+
+### Cold Read and Sameness
+
+The writer can't see their own tics, so end with a reader who has none of the context.
+
+- **Cold read.** Give a fresh reader (a subagent when you have one) only the page's text, no brief, and ask: what is this, who is it for, why this over the alternative, what does it want you to do, why would you, and which three lines sound like any website. Without one, answer the six yourself from the hero and headings alone. Where the reader gets something wrong, change words that are already there. A question they raise is no reason to add a line.
+- **Sameness.** When one session wrote several pages, read their first headings side by side. A shared cadence or joke is a tic: break it.
 
 ---
 

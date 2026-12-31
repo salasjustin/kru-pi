@@ -36,7 +36,7 @@ Where a native element is truly impossible, the full polyfill is `role="button"`
 - `<header>`, `<nav>`, `<aside>` and `<footer>` map to landmarks screen-reader users jump between.
 - Multiple landmarks of the same type need distinguishing labels: `<nav aria-label="Primary">`, `<nav aria-label="Breadcrumbs">`.
 - Headings are structure, not styling. Style a heading level with CSS instead of picking the tag by size.
-- `<title>` matches the current context, most specific first: `Billing · Settings · Acme` (2.4.2).
+- `<title>` matches the current context, most specific first: `Billing settings | Harbor Dental` (2.4.2).
 
 ## Accessible names
 
@@ -73,5 +73,5 @@ Native `disabled` supplies the platform's complete disabled behavior. It removes
 
 - Never disable submit to gate validation (a recommendation, never `HIGH`). Validate on submit instead (`ui-patterns` → `reference/forms-and-mutations.md`, pointed to from [forms.md](forms.md)).
 - A natively `disabled` control suppresses pointer events and leaves the tab order, so a tooltip on it never opens for keyboard or touch users. Put the reason in visible text beside the control, or switch to `aria-disabled="true"`, which keeps it focusable and hoverable.
-- `aria-disabled="true"` also covers a custom control that cannot use native `disabled`. Style it explicitly, forced-colors mode included, and explain nearby why the action is unavailable.
+- `aria-disabled="true"` also covers a custom control that cannot use native `disabled`. Style it explicitly, forced-colors mode included. Where the person can enable it, show nearby what does; an unavailable member of a set, such as a taken time, needs only its state (`ui-patterns` → `reference/text-and-icons.md` → *What this person can't have is left off their screen*).
 - Never set both `disabled` and `aria-disabled` on the same element.

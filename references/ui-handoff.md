@@ -18,7 +18,7 @@ The contract is **data-agnostic components**: everything crosses as serializable
 
 ## Conformance is prevented, not detected
 
-Design intent is settled **upstream** when the owner approves the designer's mockups; engineering's job is to match the **approved spec**, not to re-decide the look. Don't try to catch token drift at the end — make it unavailable at the start. Two halves, both yours to enforce on the handoff:
+Design intent is settled **upstream** when the PM (or owner) approves the designer's mockups; engineering's job is to match the **approved spec**, not to re-decide the look. Don't try to catch token drift at the end — make it unavailable at the start. Two halves, both yours to enforce on the handoff:
 
 - **The approved design spec and the token file are authoritative and closed.** Mockups + build spec come from the PM (`references/design-spec.md`). The token file is the *only* source of values in code. A builder writes **no literal value** that isn't in it. If the spec or system doesn't cover what the slice needs, it comes back as a **named gap** to the **PM** with the token name it would need. No seat extends the design system without an updated approved spec from the designer.
 - **The handoff names the closed set and the spec.** Point at the token file and the approved mockups/build spec — never paraphrase values. Name components, variants, states, and breakpoint behavior from the build spec. **An unnamed value is a named gap; states the spec names must be built and named in the return.**
@@ -33,11 +33,11 @@ There is no motion seat and no motion gate: motion intent comes from the approve
 
 ## UI primitives ride with the UI builders
 
-Interactive UI primitives (modal/dialog/dropdown/menu/combobox/select/date-picker/tabs/tooltip/popover/toast) belong to the **UI component builders** — they carry the `modern-html` skill (plus `modern-css` and the design-token discipline) and build the accessible primitive in-place as part of the component work they already own.
+Interactive UI primitives (modal/dialog/dropdown/menu/combobox/select/date-picker/tabs/tooltip/popover/toast) belong to the **UI component builders** — they check native HTML first (`modern-html`, loaded directly by `web-components-builder` and `hono-ui-builder`, and through `ark-ui`'s *Check the platform first* by `react-ui-builder` and `svelte-ui-builder`), carry `modern-css` and the design-token discipline, and build the accessible primitive in-place as part of the component work they already own.
 
 **The platform comes first**: `<dialog>`/`showModal()`, the `popover` attribute, `<details name>`, `inert` and constraint validation each replace a primitive outright, and `modern-html` carries which are safe today.
 
-Past that, `react-ui-builder`/`svelte-ui-builder` carry the `ark-ui` skill and its reach-for judgment: Vue/Solid/Svelte and already-on-Ark → Ark; brownfield defers to the repo's existing lib, and a root **`components.json`** means shadcn, whose own vendored skill `react-ui-builder` loads.
+Past that, `react-ui-builder`/`svelte-ui-builder` carry the `ark-ui` skill and its reach-for judgment: already-on-Ark, and Vue/Solid/Svelte with no component library yet → Ark; brownfield defers to the repo's existing lib, and a root **`components.json`** means shadcn, whose own vendored skill `react-ui-builder` loads, with `base-ui` or `ui-sdk` beside it when that is shadcn's base. With no `components.json`, a repo with both `@ark-ui/*` and `@ui-sdk/*` is moving to UI SDK: new components use `ui-sdk`, and unmoved ones stay on Ark.
 
 **Greenfield React is the one call that is yours** — Ark and shadcn are both available, both answer to the same tokens, so **name the primitive library in the plan** (shadcn buys a styled, source-owned catalog and a Tailwind dependency; Ark buys headless primitives with no opinion on styling). Leave it unnamed and the builder stops to ask.
 

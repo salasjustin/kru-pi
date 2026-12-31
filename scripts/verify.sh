@@ -1,7 +1,7 @@
 #!/bin/bash
-# the static gate: every check that needs no network and no model. CI runs it on every pull
-# request and push to main (.github/workflows/verify.yml); run it before a commit. exit 0 when
-# all pass.
+# the static gate: every check that needs no network and no model. CI runs it on every push
+# to main and on a manual run for a pull request branch (.github/workflows/verify.yml); run it
+# before a commit. exit 0 when all pass.
 cd "$(dirname "$0")/.." || exit 2
 results=(); failed=0
 step() { # name, then the command
@@ -73,6 +73,7 @@ check_versions() {
 
 step "skill path references (scripts/check-skill-paths.sh)" bash scripts/check-skill-paths.sh
 step "skill body size (scripts/check-skill-size.sh)" bash scripts/check-skill-size.sh
+step "skill argument placeholders (scripts/check-skill-args.sh)" bash scripts/check-skill-args.sh
 step "bash syntax (every tracked .sh)" check_syntax
 step "roster audit (scripts/audit.sh)" bash scripts/audit.sh
 step "pi build (scripts/build-pi.sh --verify)" bash scripts/build-pi.sh --verify

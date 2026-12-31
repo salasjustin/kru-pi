@@ -42,7 +42,7 @@ The actual value of this skill: recognizing when a familiar workaround is now ob
 | JS carousel library | `scroll-snap-type` + `scroll-snap-align` on a native scroller, `overscroll-behavior-x: contain` (limited availability: an enhancement, not a guarantee); buttons call `scrollBy` (sign flipped in RTL) |
 | JS auto-growing `<textarea>` | `field-sizing: content` with `min-height`/`max-height` in `lh` — newly available (2026-06); an explicit `width`/`height` overrides it, and unsupported browsers keep a fixed-height textarea that scrolls, which is the fallback |
 | JS height measurement to animate an accordion | `::details-content` + `interpolate-size: allow-keywords` transitioning `height` — `interpolate-size` is limited availability; unsupported browsers open instantly, which is the fallback |
-| Popper/Floating UI placing a popover beside its trigger | anchor positioning (`position-area`, `position-try-fallbacks`) — check live status; unsupported placement breaks, so gate it behind `@supports (position-area: block-end)` and keep the library where the support floor needs it |
+| Popper/Floating UI placing a popover beside its trigger | anchor positioning (`position-area`, `position-try-fallbacks`) — Newly available (2026-12); unsupported placement breaks, so gate it behind `@supports (position-area: block-end)` and keep the library where the support floor needs it |
 
 If a build is doing any of the left column, check the right column's Baseline status in `reference/baseline.md` before assuming it needs the old approach.
 
@@ -55,7 +55,9 @@ This snapshot covers Baseline 2023–2025 plus the 2026 rows read on 2026-11-14.
 For a pattern this skill doesn't cover, Modern Web Guidance has vanilla HTML/CSS/JS guides with Baseline status and fallbacks: `npx -y modern-web-guidance@latest search "<2–5 word query>"`, then `retrieve "<id>"` (`SOURCES.md` → *Client-side web platform*).
 
 ## Defaults that break on real content
-`reference/defensive.md` — CSS that renders right on the content it was written against and breaks on production's — overflow, viewport units, zoom, RTL, colour mixing. Read it when laying out a page, a card grid or a scroller, or when reviewing CSS for overflow.
+`reference/defensive.md` — CSS that renders right on the content it was written against and breaks on production's — overflow, viewport units, zoom, RTL, colour mixing. Read it when laying out a page, a card grid, a scroller, a popup or anything sticky, or when reviewing CSS for overflow.
+
+`reference/layout-shift.md` — the causes of content that moves when the user didn't move it (fonts, images, async data, skeletons, numbers, labels that change, scrollbars, hydration, scroll position, third-party slots), each with its fix. Read it when a page jumps while loading or after a click.
 
 ## Full curated list
 `reference/baseline.md` — the exhaustive CSS feature tables, grouped by capability (selectors · layout · color · units & math · animation · scroll/perf · effects · typography · custom properties), each row carrying its Baseline year (`BL`) and a one-line description. Jump to the category that matches the task; consult it when you need the specific property/selector/function name, not just the judgment above.

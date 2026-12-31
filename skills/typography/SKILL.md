@@ -7,13 +7,24 @@ user-invocable: false
 <!-- vendored from `jakubkrehel/skills` (main, sha 0a657eaee0c43cbc6ec32ccb92abe9a946c972a6) → `skills/better-typography/`, adapted.
      Jakub Krehel, MIT © 2026 (`LICENSE` in this directory, verbatim). Upstream name `better-typography`; here `typography`.
      TEAM-ADAPTED, not verbatim:
-     - hierarchy runs size and colour step first, weight last, and `composition` → `reference/hierarchy.md` owns it: upstream's "weight and size carry hierarchy" and "emphasis is one weight step up" are rewritten to that order.
+     - hierarchy runs on size and colour step, with weight only added to one of them, and `composition` → `reference/hierarchy.md` owns it: upstream's "weight and size carry hierarchy" and "emphasis is one weight step up" are rewritten to that order.
      - UI text takes no em dash and ranges take a hyphen: the em-dash and en-dash rows of the punctuation table and the `--` check are dropped; curly quotes, the ellipsis character, non-breaking spaces and soft hyphens stay.
+     - a button, link or menu label takes the ellipsis character only for work in progress or text cut to fit: both `...` rows point at `ux-copy` → *Verb-first buttons*.
      - only links are underlined: upstream's dotted `abbr` underline is dropped; `from-font` and offset advice stays for links.
      - contrast is APCA and the design's: no measuring or ratio here; the focus colour in the 16px input recipe is the design's ring token.
      - `16px` inputs on iOS and tabular numerals in a column point at `modern-css` → `reference/defensive.md` and `ui-patterns` → `reference/lists-and-rows.md`; upstream's second recipe (a scaled input) is dropped.
      - the measure and line-height relations stay in `composition` → `reference/text.md`, which points here for the values; the scale's steps are `design-system`'s, and the scale here is the start where it has none.
+     - a monospace face for a value to match, type or copy inside a sentence is allowed beside the one UI family (Fewer fonts); the rule is `ui-patterns`'.
+     - a marketing page's pictured product screens are left out of the one-turned-element rule (Decorative text); `composition` → `reference/media.md` owns them.
      - sibling `better-*` routes point at this team's owners or are dropped; `agents/openai.yaml` left out.
+     - adapted from `pbakaus/impeccable` (main, sha ba1ff6f68a9f5ac8b0ef3275214765a0ec41a83f, Apache-2.0), not upstream, so a re-sync keeps them: light text on dark
+       (Line-height by role), the hand break (Wrap deliberately), caps only for short labels (Natural case), one family on a
+       working screen (Fewer fonts); in `reference/spacing-and-sizing.md` the indent-or-space rule and the trim details.
+     - adapted from `jakubkrehel/make-interfaces-feel-better` (main, sha 2a1d3affe5ba207b68e084feef52b3254e9f7485, MIT © 2026 Jakub Krehel):
+       the reserved width for a gained digit (Tabular numbers) and the kept tail (Truncate with a way back).
+     - adapted from `Leonxlnx/taste-skill` (main, sha bada7b7, MIT © 2026 Leonxlnx) → upstream `references/type-elements.md`, `references/craft.md`,
+       `references/gate.md`, `references/system.md`, `references/layout-v4.md`, `CHANGELOG.md`: the display-size tightening (Letter-spacing by size), no turned
+       or display-face reading text (Decorative text); in the references the headline fit, display leading, the `ch` on the sized element and hung marks.
      re-sync: re-download the pinned folder from https://github.com/jakubkrehel/skills, diff against this copy, re-apply the adaptations above. -->
 
 # Typography
@@ -30,7 +41,7 @@ Letter-spacing, pairing and scale ratios are heuristics. Report them only where 
 
 ## Fewer fonts, sizes and weights
 
-Rarely use more than three fonts; marketing pages can carry more than apps. Size and colour step carry hierarchy before weight does (`composition` → `reference/hierarchy.md`), so each extra size, ink or weight dilutes it. Pair for contrast. A serif headline over a sans body reads as deliberate, two near-identical sans-serifs read as a mistake.
+Rarely use more than three fonts; marketing pages can carry more than apps. Size and colour step carry hierarchy, and weight only adds to them (`composition` → `reference/hierarchy.md`), so each extra size, ink or weight dilutes it. Pair for contrast. A serif headline over a sans body reads as deliberate, two near-identical sans-serifs read as a mistake. A working screen usually needs one UI family, plus a monospace face where a sentence holds a value to match, type or copy (`ui-patterns` → `reference/text-and-icons.md`, *A value the reader must match exactly stands out in its sentence*). A display face never goes into labels, buttons or data, where its quirks cost legibility at small sizes.
 
 Below `18px`, use weight `400` or heavier. Weights `100`–`300` belong at `28px` and up, checked against the background even there. `Display` and `Text` cuts, formats and fallback stacks are in [reference/choosing-fonts.md](reference/choosing-fonts.md).
 
@@ -52,17 +63,19 @@ Solo, default names like `text-sm` are fine when the usage rules are clear. On a
 
 ## Heading sizes descend with level
 
-Map heading levels to descending steps of the scale, so a subordinate heading never overpowers its parent. Deep levels may share a size where the scale runs out of steps, as long as colour step, then weight or letter-spacing keeps them distinct. A heading is never smaller than body text unless it is a deliberate overline. Which step a heading takes follows its job, not its tag (`composition` → `reference/hierarchy.md`). See the [level mapping](reference/spacing-and-sizing.md#heading-hierarchy).
+Map heading levels to descending steps of the scale, so a subordinate heading never overpowers its parent. Deep levels may share a size where the scale runs out of steps, as long as a colour step keeps them distinct; weight or letter-spacing can add to it. A heading is never smaller than body text unless it is a deliberate overline. Which step a heading takes follows its job, not its tag (`composition` → `reference/hierarchy.md`). See the [level mapping](reference/spacing-and-sizing.md#heading-hierarchy).
 
 ## Line-height by role
 
-Display text `1.1`, headings `1.2`–`1.3`, body copy `1.5`–`1.6`. Use unitless values so line-height scales with the font size; a fixed `24px` does not. Line-height falling as size grows and opening as the measure widens is the relation `composition` → `reference/text.md` keeps; these are its values.
+Display text `1.1` (a short display line past about `80px` can close further, [display sizes](reference/spacing-and-sizing.md#display-sizes)), headings `1.2`–`1.3`, body copy `1.5`–`1.6`. Use unitless values so line-height scales with the font size; a fixed `24px` does not. Line-height falling as size grows and opening as the measure widens is the relation `composition` → `reference/text.md` keeps; these are its values.
+
+Light text on a dark surface reads thinner and tighter: where the design authored no dark type bundle, give it a little more line-height and tracking, and one weight step more when the face needs it. The dark bundle, where it exists, wins.
 
 Tight line-height is for short text. Anything that wraps to three or more lines needs at least `1.4`, even in a height-constrained row. See the [card description example](reference/spacing-and-sizing.md#line-height-for-wrapping-text).
 
 ## Letter-spacing by size
 
-Headings at `24px` and up take `-0.01em` to `-0.02em`. Uppercase labels at `14px` or smaller take `0.05em`. Body copy stays at `0`. Use `em` so tracking scales with the size. Which text takes tracking at all is the relation in `composition` → `reference/text.md`.
+Headings at `24px` and up take `-0.01em` to `-0.02em`, tightening as they grow: past about `64px`, `-0.02em` to `-0.04em` (a short line past about `80px` can go further, [display sizes](reference/spacing-and-sizing.md#display-sizes)), since a face's spacing is drawn for text sizes and its gaps open visibly at display size. Uppercase labels at `14px` or smaller take `0.05em`. Body copy stays at `0` on light surfaces. Use `em` so tracking scales with the size. Which text takes tracking at all is the relation in `composition` → `reference/text.md`.
 
 Kerning is built into the font and on by default. `font-kerning: none` is never a fix.
 
@@ -76,12 +89,15 @@ Cap long-form text at 60–75 characters per line. Any unit works, as long as a 
 - `text-wrap: pretty` keeps a lone word off the last line. Safe on any paragraph, long-form included.
 - `overflow-wrap: break-word` where a long word, link or ID could escape the container. A flex or grid child that overflows instead needs `min-width: 0` (`modern-css` → `reference/defensive.md`).
 - `white-space: nowrap` on labels and badges where a line break looks broken.
+- A hand-placed `<br>` in a heading goes only between phrases, checked at every width: one that lands mid-phrase at another width is worse than none.
 
 Keep interface text at `text-align: start`. `justify` belongs only in specific editorial layouts, and always with `hyphens: auto` (`composition` → `reference/text.md`).
 
 ## Tabular numbers on changing values
 
-Apply `font-variant-numeric: tabular-nums` to timers, counters and prices, so every digit keeps one width and nothing shifts. Leave figures in prose proportional. A column of figures read down, with its decimal count and right alignment, is `ui-patterns` → `reference/lists-and-rows.md`.
+Apply `font-variant-numeric: tabular-nums` to timers, counters and prices, so every digit keeps one width and nothing shifts. Leave figures in prose proportional.
+
+Equal digit widths don't help when the digit count changes: `9:59` to `10:00` still grows by a character. Where a value can gain a digit, reserve the widest format. Put an `aria-hidden`, `visibility: hidden` sample such as `00:00` in the same `inline-grid` cell as the live value (both `grid-area: 1 / 1`, `justify-self: end`), so the widest value sets the box and only the live one is read. Before relying on `tabular-nums`, check the face honours it: `11:11` and `00:00` render the same width. Some faces also change the numeral shapes under it, so look at the result. A column of figures read down, with its decimal count and right alignment, is `ui-patterns` → `reference/lists-and-rows.md`.
 
 ## Truncate with a way back
 
@@ -89,9 +105,11 @@ For one line, `overflow: hidden`, `text-overflow: ellipsis` and `white-space: no
 
 A truncated value needs a way back to the full text. Where a qualifier rides on the label, it leads, so the cut never removes it (`ui-patterns` → `reference/text-and-icons.md`).
 
+An end ellipsis makes `report-final-v2.pdf` and `report-final-v3.pdf` the same string. Where people choose between values the code doesn't write and the part that tells them apart is the tail (a file extension, a version, a suffix), keep the tail visible: split stem and tail, give the tail `flex-shrink: 0` and let the stem truncate, or let the value wrap.
+
 ## Natural case, typographic punctuation
 
-Store text in natural case and set case with `text-transform`, so a redesign never means rewriting copy.
+Store text in natural case and set case with `text-transform`, so a redesign never means rewriting copy. Caps are for short labels, buttons and nav; a run of 80 or more characters set in caps loses its word shapes and reads slowly.
 
 Rendered text uses typographic characters, never their keyboard stand-ins. Curly quotes, the ellipsis character and non-breaking spaces are in the [substitution table](reference/wrapping-and-punctuation.md#smart-punctuation). UI text takes no em dash, and a range in a UI string takes a hyphen. Code keeps straight quotes.
 
@@ -129,6 +147,8 @@ In buttons and badges, the space a font reserves above and below its letters mak
 
 Build drop caps, gradient text, outlines and text shadows in CSS so the text stays selectable and searchable. The [properties and their support](reference/details-and-accessibility.md#decorative-text) are in the reference.
 
+Decoration stays off reading text. Never set a paragraph in a display face and never turn a paragraph or a control: a turned line reads slowly and a turned control is hard to hit. One turned element per screen at most, and only an ornament; the product screens pictured on a marketing page follow `composition` → `reference/media.md` instead.
+
 ## Keep useful text selectable
 
 Keep text selectable by default. `::selection` can carry brand into the reading experience, as long as the selected combination stays legible. [Styling other ranges](reference/details-and-accessibility.md#selection) such as search matches is in the reference.
@@ -152,7 +172,9 @@ Keep text selectable by default. `::selection` can carry brand into the reading 
 | `text-align: justify` in application UI | `text-align: start` |
 | `-webkit-line-clamp` without `display: -webkit-box` | Add `display: -webkit-box` and `-webkit-box-orient: vertical` |
 | A timer, counter or price without `tabular-nums` | `font-variant-numeric: tabular-nums` |
-| `...` in rendered strings | `…` |
+| A timer or counter whose digit count can change, with no reserved width | A hidden widest-format sample in the same grid cell |
+| A list of user filenames or versions truncated at the end | Keep the tail visible and truncate the stem |
+| `...` in rendered strings | `…`. A button, link or menu label takes it only for work in progress ("Saving…") or text cut to fit, else no dots (`ux-copy` → *Verb-first buttons*) |
 | An em dash, `--` or a spaced hyphen standing for a dash in a UI string | Reword; a range takes a plain hyphen |
 | `text-decoration: underline` on anything but a link | Remove it |
 | `text-decoration-skip-ink: none` | Remove it; set `text-underline-offset` or `from-font` instead |
@@ -163,7 +185,7 @@ Keep text selectable by default. `::selection` can carry brand into the reading 
 
 ## Reporting
 
-**Verification.** Without a browser, check declared size and weight per heading level, descending within each semantic section. Check declared line-height, units and measure. Check truncation rules against realistic string lengths. With one, compare computed values, then resize the viewport with real content to catch wrapping, lone last-line words and truncation. Report every check you could not run as `Not verified`.
+**Verification.** Without a browser, check declared size and colour per heading level: size descends within each semantic section, and levels that share a size differ by a colour step. Check declared line-height, units and measure. Check truncation rules against realistic string lengths. With one, compare computed values, then resize the viewport with real content to catch wrapping, lone last-line words and truncation. Report every check you could not run as `Not verified`.
 
 A standalone review takes its severity ladder and format from [reference/reporting.md](reference/reporting.md).
 

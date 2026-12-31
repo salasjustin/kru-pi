@@ -18,7 +18,7 @@ Every entry is **design-system agnostic**: it holds identically under any token 
 
 Two failures this bar prevents, and the second is the expensive one. A pattern about appearance is **overridden** in any repo with a real system, so it's dead weight. Worse, it's dead weight that *contradicts* — the builder reads a rule here and a token file there, both authoritative, and has to guess. The corpus is only trustworthy while everything in it is something the system was never going to say.
 
-The test on a candidate: could a good design system ship the opposite and still be good? If yes, it's the system's and stays out. **One exception: the owner's house look.** An entry about a mark the owner draws the same way in every product (no accent edge on a panel, a status as bare coloured text, no underline in a footer list) is filed on three conditions: it carries no value, so the token file stays the owner of every number and colour; its **Applies when** carries *A design system that settles it in writing wins*, so a repo's own system overrules it in the open, never by silent contradiction; and the owner's own words back it. Apply the test to the whole entry, not to a core you can carve out of one — a pattern about focus versus selection has a real behavioral residue (both states are reachable at once), but every mark it turns on is the system's, so the entry goes rather than shrinking to a sentence that only makes sense next to the look it lost.
+The test on a candidate: could a good design system ship the opposite and still be good? If yes, it's the system's and stays out. **One exception: the owner's house look.** An entry about a mark the owner draws the same way in every product (no accent edge on a square-cornered panel, a status as bare coloured text, no underline in a footer list), or about how two buttons share a row, is filed on three conditions: it carries no token's value, so the token file stays the owner of every value it names; its **Applies when** carries *A design system that settles it in writing wins*, so a repo's own system overrules it in the open, never by silent contradiction; and the owner's own words back it. Apply the test to the whole entry, not to a core you can carve out of one — a pattern about focus versus selection has a real behavioral residue (both states are reachable at once), but every mark it turns on is the system's, so the entry goes rather than shrinking to a sentence that only makes sense next to the look it lost.
 
 ## The entry
 
@@ -51,11 +51,13 @@ Entries live in `reference/<group>.md`, several per file, `##`-headed:
 
 By **what the builder is about to build**, never by what kind of rule it is. Grouping by category (color rules, spacing rules) would force every build to load every file, which defeats the index.
 
-Four groups: `forms-and-mutations` · `lists-and-rows` · `text-and-icons` · `terminal-output`.
+Five groups: `forms-and-mutations` · `lists-and-rows` · `text-and-icons` · `terminal-output` · `ai-surfaces`.
 
 **`terminal-output`'s reader is not building a component**, which is why the second bar is worded *appearance* rather than *the token file*: a CLI has neither, so the test there is whether the entry survives the program choosing any palette. An entry naming a colour fails it exactly as a web entry naming a border would.
 
 A pattern fitting two groups goes in the one matching the **build target that summons it**, cross-referenced from the other — never duplicated. Two files stating one rule is the failure this corpus exists to prevent, and it's the failure that killed the seat-prompt version of these patterns.
+
+A rule every group needs is stated once in `SKILL.md`, and an entry that is a case of it says so under its heading.
 
 ## Framework spread
 

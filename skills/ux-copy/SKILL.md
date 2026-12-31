@@ -8,23 +8,34 @@ user-invocable: false
      Jakub Krehel, MIT © 2026 (`LICENSE` in this directory, verbatim). Replaces the earlier copy of the
      knowledge-work `design` plugin's skill. Keeps the name and folder `ux-copy`, so every pointer to it holds.
      TEAM-ADAPTED, not verbatim:
-     - three house rules, each marked *house rule* where it sits: a label says what is needed in a newcomer's words and a
+     - four house rules, each marked *house rule* where it sits: a label says what is needed in a newcomer's words and a
        group label names each member (Labels name what is needed); no prose where the flow already says it (Prose the flow
-       already says); a button confirming an errand is named for what the person did (Verb-first buttons).
+       already says); a button confirming an errand is named for what the person did, and a button, link or menu label ends on
+       its last word, with `…` only for work in progress or text cut to fit (both Verb-first buttons).
      - field errors are `ui-patterns` → `reference/forms-and-mutations.md` → *A field's error is the predicate its label
        completes*: a lowercase instruction in the operator's figures, no full stop, never restating the label. Upstream's
-       full-sentence field error is that predicate; system-level errors keep the fix and where.
+       full-sentence field error is that predicate; system-level errors keep the fix and where, and are written as
+       separate strings where they get their own block (`ui-patterns` → `reference/lists-and-rows.md`). Where an error
+       goes is `ui-patterns` → *An error sits closer to what caused it than to anything else*.
      - control status follows `ui-patterns` → *The control that caused the mutation reports its outcome*; upstream's status
        table stays for what the control doesn't carry (background saves, partial counts).
      - confirmations follow `ui-patterns` → *A confirm dialog itemises only what the press will touch* and `ux-principles` →
-       reversible actions get undo, not a confirm; upstream's verb-plus-object buttons and typed-name confirmation stay.
+       reversible actions get undo, not a confirm; upstream's verb-plus-object buttons and typed-name confirmation stay,
+       with the name marked as code instead of quoted.
      - no em dash or en-dash separator in any UI string, examples included; ranges take a hyphen. Only links are underlined.
      - the empty-state example sets its title by size and colour step, not weight.
      - sibling routes: upstream's `better-*` skills are pointed at this team's owners (`accessibility-review`,
        `composition`, `ui-patterns`, `design-system`) or dropped. Upstream's `agents/openai.yaml` (Codex metadata) is left out.
      - kept from the earlier copy: where the team gets context instead of a connector, and the system-level error structure.
      - `reference/reporting.md` drops upstream's `better-interface` sentence; `reference/patterns.md` takes the same
-       adaptations (undo toast, partial counts and field errors).
+       adaptations (undo toast, partial counts, field errors and the marked typed name).
+     - adapted from `vercel-labs/web-interface-guidelines` (main, sha 434b7f91364665f2f733b310ec54809bf8f37937, MIT © 2025 Vercel Labs), not upstream, so a re-sync keeps them: active voice
+       (Plain words), digits for counts (One voice), language from settings never location (`reference/patterns.md` →
+       Locale formatting). Its `…` on a menu option that opens a follow-up is turned down: the fourth house rule replaces it.
+     - adapted from `Leonxlnx/taste-skill` (main, sha bada7b7, MIT © 2026 Leonxlnx) → upstream `references/writing.md`, `copy.md`,
+       `gate.md`, not upstream, so a re-sync keeps them: one form of address (Address the reader directly), the `mailto:`
+       label (Verb-first buttons), an unknown cause stays unknown (Errors), and Text that leaves the screen, Summary
+       figures name their base, Say what a result is.
      re-sync: re-download the pinned folder from https://github.com/jakubkrehel/skills, diff against this copy, re-apply the adaptations above. -->
 
 # UX copy
@@ -63,6 +74,8 @@ Context comes from the repo and the design:
 
 The product has one voice and its existing copy establishes it. A local edit does not get to invent a new one. If it's "Archive" in the menu, it isn't "Move to storage" in the toast.
 
+Counts are digits: "8 deployments", not "eight deployments". Digits scan faster and line up with the other counts on the screen.
+
 A multi-step flow uses one vocabulary throughout: "Get started" to enter, either "Continue" or "Next" to advance, "Done" to finish. Tone flexes with the stakes:
 
 | Context | Tone |
@@ -78,7 +91,7 @@ A multi-step flow uses one vocabulary throughout: "Get started" to enter, either
 
 ## Prose the flow already says
 
-*House rule:* no prose where the flow already says it. A line describing what the screen already demonstrates, a caption naming what the picture shows and a tooltip restating its label are cut, not reworded: `ui-patterns` → `reference/text-and-icons.md` → *Explanatory prose enters on request*. Empty states, errors, confirms and refusals stay, because nothing on screen says what happened or what to do next.
+*House rule:* no prose where the flow already says it. A line describing what the screen already demonstrates, a caption naming what the picture shows and a tooltip restating its label are cut, not reworded: `ui-patterns` → `reference/text-and-icons.md` → *Explanatory prose enters on request*. An empty state, an error, a confirm or a refusal is held to the same test and keeps only what the rest of its screen doesn't say, so where a heading already says what happened, an error's text starts at what to do next: same file → *A line earns its place against the rest of its screen*.
 
 ## Address the reader directly
 
@@ -86,9 +99,11 @@ In instructional copy, write "you", not "the user". In errors, "we" reads as def
 
 Use possessives sparingly: "Favorites" beats "Your favorites". Never mix perspectives in one flow, such as "My account" beside "Your settings".
 
+In a language with a formal and an informal *you* (du and Sie, tu and vous), the product picks one and keeps it on every screen, errors and emails included. A switch reads as two authors.
+
 ## Plain words over clever ones
 
-Choose words a tired reader gets on the first pass, and delete every word that does no work. No idioms, no colloquialisms and no humor that won't translate.
+Choose words a tired reader gets on the first pass, and delete every word that does no work. Write in the active voice, action first: "Install the CLI", not "The CLI will be installed". No idioms, no colloquialisms and no humor that won't translate.
 
 Skip unnecessary gender: "Subscribers can post recipes", not "each subscriber can post his or her recipes". Match the input device: "tap" on touch, "click" with a pointer, "select" when both are possible.
 
@@ -103,6 +118,10 @@ Never assemble a sentence from fragments around a variable (`"You have " + n + "
 A button label starts with a verb naming the action: "Send", "Save draft", "Delete project". Never "OK!" or "Let's go!".
 
 *House rule, the stated exception:* a button that confirms an errand the person did is named for what they just did ("I've messaged them"), not for the next state.
+
+*House rule:* a button, link or menu label ends on its last word, even when a question, dialog or menu follows: "Export", not "Export…" or "Export...". Its accessible name does the same. `…` stays for work in progress ("Saving…"), text cut to fit and the hint inside an empty field, whose words follow *Placeholders show an example*.
+
+A `mailto:` link opens a draft in the person's mail app, so its label says that: "Email us", never "Send request" or "Submit". A send verb makes them think the request has gone when only a draft has opened.
 
 An icon-only button's accessible name follows the verb rule. It names the action, "Delete project", never the glyph, "Trash icon". The attribute that carries it is `accessibility-review`'s.
 
@@ -124,7 +143,7 @@ Link straight to a referenced setting rather than describing the path to it: a "
 
 ## Errors say how to fix, next to where it broke
 
-An error is an instruction, and it belongs beside what failed. There are two kinds.
+An error is an instruction. Where it goes is `ui-patterns` → `reference/forms-and-mutations.md` → *An error sits closer to what caused it than to anything else*. There are two kinds.
 
 **A field's error** is the predicate its label completes (`ui-patterns` → `reference/forms-and-mutations.md` → *A field's error is the predicate its label completes*): a lowercase instruction in the operator's own figures, no full stop, never restating the label.
 
@@ -132,7 +151,7 @@ An error is an instruction, and it belongs beside what failed. There are two kin
 | --- | --- |
 | Password is too short | `at least 8 characters` |
 | Invalid date | `use DD/MM/YYYY` |
-| Amount out of range. | `between $5 and $50,000` |
+| Amount out of range. | `between $10 and $50,000` |
 
 **A system-level error** stands alone, so it carries the structure: what happened, why, and what to do next, with the fix and where.
 
@@ -140,6 +159,10 @@ An error is an instruction, and it belongs beside what failed. There are two kin
 | --- | --- |
 | Oops! Something went wrong. | Unable to save. Check your connection and try again. |
 | Payment failed | Payment declined. Your bank declined the card. Try a different card or contact your bank. |
+
+Where such an error gets its own block on the screen, write what happened and why, what to do next, and any code or quoted words as separate strings, each drawn in its own style: `ui-patterns` → `reference/lists-and-rows.md` → *Each fact about an item gets its own place*.
+
+Give the why only when the code knows it. When the cause or the result is unknown, say so ("Unable to save. The cause isn't known yet. Try again or contact support."); never write a guessed cause as fact, because a confident wrong cause sends the person down the wrong fix.
 
 No blame, no "oops" and no exclamation marks. Phrase hints positively, as in "Use at least 8 characters" rather than "Don't use fewer than 8". Show a known requirement as helper text before input, not only in the error, where the flow doesn't already say it. When the same error keeps firing, redesign the interaction so it cannot happen.
 
@@ -174,7 +197,19 @@ A filtered empty state names the query and offers an exit: "No results for 'quar
 
 ## Loading, saving and success
 
-The control the person pressed reports its own outcome in place: `Save`, then `Saving…`, then `Saved`, and a toast only for an outcome on another screen (`ui-patterns` → `reference/forms-and-mutations.md` → *The control that caused the mutation reports its outcome*). The status table in [reference/patterns.md](reference/patterns.md#status-copy) covers what the control doesn't carry: background saves, partial counts, an unavailable action and a failure away from its control.
+The control the person pressed reports its own outcome in place: `Save`, then `Saving…`, then `Saved`, and a toast only for an outcome on another screen (`ui-patterns` → `reference/forms-and-mutations.md` → *The control that caused the mutation reports its outcome*). The status table in [reference/patterns.md](reference/patterns.md#status-copy) covers what the control doesn't carry: background saves, partial counts, a locked action the reader can unlock and a failure away from its control.
+
+## Text that leaves the screen stands alone
+
+Text the person copies, shares or exports (a booking summary, a share line, a calendar entry) is read with none of the screen around it. It carries who, when, where, the price terms and what happens next, in words; never "see above" or "this one".
+
+## Summary figures name their base
+
+A summary states its main finding first. Every rate names its base ("12% of 340 orders"), and where a count and its rate move apart, the same line says why. Round once, from the raw counts; a total under a filter is `ui-patterns` → `reference/lists-and-rows.md` → *A total under a filter is the sum of the filtered rows, rounded once*. A rate without its base misleads, and rounding twice changes the total.
+
+## Say what a result is
+
+A related match is labelled as related, never shown as the answer. A scripted demo says it is scripted. A query the product couldn't read gets an example of wording that works. Sample data in a first working view carries one `Example` label, not one per row. The flag behind each label is `ui-patterns` → `reference/ai-surfaces.md` → *A reply says when it is a near match or a script*. Unlabelled, the reader trusts a guess or a script as their own result.
 
 ## Placeholders show an example
 
@@ -197,6 +232,10 @@ A placeholder shows a realistic example in the format the field accepts, `name@e
 | `Save Changes` beside `Discard changes` | One case per element type |
 | A field error that restates its label or ends with a full stop | The predicate: `required`, `at least 8 characters` |
 | `—` or `–` inside a string | Restructure; a range takes a hyphen |
+| `…` or `...` ending a button, link or menu label, except for work in progress or text cut to fit | Cut it: "Export" |
+| `→`, `->`, `›`, `✓`, `•`, an emoji or another character typed as an icon, a menu path joined by `>` included | The word, or the project's icon: "API keys, under Developers" (`ui-patterns` → `reference/text-and-icons.md` → *An icon is drawn from the icon set, never typed as a character*) |
+| A `mailto:` link labelled `Send`, `Submit` or `Request` | Name the draft: "Email us" |
+| A rate or percentage with no count beside it | Name the base: "12% of 340 orders" |
 
 ## Reporting
 

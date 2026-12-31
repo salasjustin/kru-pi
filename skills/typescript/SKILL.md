@@ -1,6 +1,6 @@
 ---
 name: typescript
-description: TypeScript language + type system — tsconfig, module resolution, path aliases, project references, generics/conditional/mapped types, `.d.ts`, ESM/CJS, JS→TS migration, type-error and type-perf diagnostics. Use when a tsconfig, a cryptic type error or a gnarly type is in play. Not the linter.
+description: TypeScript language + type system — tsconfig, module resolution, path aliases, project references, generics/conditional/mapped types, `.d.ts`, ESM/CJS, JS→TS and 5.x→7 migration, type-error and type-perf diagnostics. Use when a tsconfig, a type error or a gnarly type is in play. Not the linter.
 user-invocable: false
 ---
 
@@ -14,6 +14,16 @@ Never answer tsconfig-option or type-system specifics from memory — compiler-o
 
 State which source you used and the TypeScript major you targeted. If you inferred a default instead of confirming it, say so.
 
+## TypeScript 7, the native compiler
+Read the installed version (`node_modules/typescript/package.json`) before any option below; a repo stays on its major until its owner moves it. Release notes live at `devblogs.microsoft.com/typescript`.
+- **7.x is the default for new work.** Since 7.0, `typescript` on npm installs the native port and its `tsc`; 7.1 is the current stable line.
+- **7.0 turned 6.0's deprecations into errors**: `target: "es5"`, `downlevelIteration`, `moduleResolution` `node`/`node10`/`classic` (use `nodenext` or `bundler`), `module` `amd`/`umd`/`system`/`none`, `baseUrl` (write `paths` relative to the project root), `esModuleInterop`, `allowSyntheticDefaultImports` or `alwaysStrict` set to `false`, the `module` keyword on a namespace, and import `asserts` (write `with`). `tsc` run in a directory that holds a `tsconfig.json` refuses file paths on its command line unless `--ignoreConfig` is passed.
+- **7.0 moved defaults**: `strict` is `true`, `module` is `esnext`, `rootDir` is `./`, `noUncheckedSideEffectImports` is `true`, and `types` is `[]`, so list every global types package (`"types": ["node"]`) or its globals vanish. Set any old default the config relied on explicitly.
+- **Move a 5.x repo through 6.0.** Fix 6.0's deprecation errors in the config rather than silencing them with `ignoreDeprecations`, and turn `stableTypeOrdering` on; per the 7.0 release, code that compiles cleanly on 6.0 with those settings compiles the same on 7. Then move to 7.x in its own commit.
+- **A tool on the compiler's JavaScript API can block the move.** 7.0 shipped no API; 7.1 adds one (`typescript/sync`, `typescript/async`, `typescript/ast`; the sync client loads no `tsconfig.json` by itself) and content mappers for Vue, Astro or CSS Modules files (`"contentMappers"` in tsconfig, run with `tsc --runExternalCode`). Confirm each checker the repo runs (`svelte-check`, `vue-tsc`, type-aware lint, a docs generator) supports the installed major. One that doesn't runs on `@typescript/typescript6` (its `tsc6`) beside 7 until the tool supports 7.
+- **7.1 can turn a green 7.0 check red**: regenerated DOM types in `lib.d.ts` and stricter distributive conditional types. Treat the new errors as real.
+- **tsrs, Oxc's Rust port of the compiler, is stable from 7.1**, and its major and minor name the TypeScript release it ports. Moving a repo to it is optional. Run it beside `tsc` first and compare the diagnostics; fast mode (`--fast`, `TSRS_FAST=1`) can change them, so compare without it.
+
 ## tsconfig / compiler discipline
 - **Fresh-config baseline** (Matt Pocock's cheat sheet — seed a *new* tsconfig with this, then verify against the reference; when a framework preset exists, extend it and apply only the deltas):
   - *Base, every project*: `esModuleInterop`, `skipLibCheck`, `target: "es2022"`, `allowJs`, `resolveJsonModule`, `moduleDetection: "force"`, `isolatedModules`, `verbatimModuleSyntax` — all `true`/set.
@@ -23,7 +33,7 @@ State which source you used and the TypeScript major you targeted. If you inferr
   - *Publishing a library*: add `declaration`. *Monorepo library*: also `composite` + `declarationMap`.
 - **Strict is the floor.** `strict: true`; add `noUncheckedIndexedAccess`, `noImplicitOverride`, and (for libraries) `exactOptionalPropertyTypes` when the repo can absorb them. Never *loosen* strictness to make a red typecheck pass green — a `strict: false` or a blanket `// @ts-nocheck` is a regression, not a fix. If errors are real, fix the types; if they're config-shaped (wrong `moduleResolution`, missing `types`), fix the config.
 - **Defer to the framework's generated config.** SvelteKit generates `$app/tsconfig` (the repo tsconfig **extends** it and declares its own `include`/`exclude`); Next owns `moduleResolution`/`jsx`/the `next` plugin and rewrites parts on `next dev`; Astro/Vite ship base tsconfigs (`astro/tsconfigs/strict`, `@tsconfig/*`). Run `tsc --showConfig` to see what the preset gives you, then **extend and tighten — don't fork** (forking loses the framework's aliases + module settings).
-- **The typecheck gate is `tsc --noEmit`** (or the framework wrapper — `svelte-check`, `tsc -b` for project references). Wire it as a `typecheck` script and ensure it's in CI. Type errors the bundler skips still ship bugs. Verify your change by running the gate, not by re-reading the config.
+- **The typecheck gate is a check of the whole project with `--noEmit`, run by `tsc`, or by `tsrs` from 7.1** (or the framework wrapper — `svelte-check`, `tsc -b` for project references). Wire it as a `typecheck` script and make it the type check in CI that can fail the build. Type errors the bundler skips still ship bugs. A type-aware lint run (`vp check`, `oxlint --type-check`) is the fast check beside the gate and doesn't replace it, because it covers only the files Oxlint lints. A repo that already gates on `tsc` keeps it. Verify your change by running the gate, not by re-reading the config.
 - **Path aliases** live in `tsconfig` `paths` **and** must be mirrored to the bundler/test resolver (Vite `resolve.alias`, vitest, etc.) — a tsconfig-only alias type-checks but fails at runtime. Set both.
 
 ## Type system & type-level programming

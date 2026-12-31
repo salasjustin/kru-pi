@@ -1,3 +1,4 @@
+<!-- the scroll-restoration signal in *Back reflects a real, restorable state* is technique adapted from `vercel-labs/web-interface-guidelines` (main, sha 434b7f91364665f2f733b310ec54809bf8f37937) → `README.md`, MIT © 2025 Vercel Labs. -->
 # Flow & navigation
 
 Where am I, where can I go, can I get back? These entries catch the step a user takes *between* screens — the ones a single-component review never sees because no one screen is wrong on its own.
@@ -84,7 +85,8 @@ Where am I, where can I go, can I get back? These entries catch the step a user 
   - `useState`/`$state` driving a filter, tab, or page number with no corresponding `useSearchParams` / `$page.url.searchParams` write alongside it
   - a tab component switching rendered content via local state while the URL never changes
   - a paginated list whose page resets to 1 on back-navigation instead of restoring from the URL
-**Fix:** make the URL the write target for state that changes the view; read component state from it rather than the reverse.
+  - a route-change effect calling `window.scrollTo(0, 0)` that also runs on back/forward (`popstate`), or `history.scrollRestoration = 'manual'` with no saved position restored after the list's data resolves
+**Fix:** make the URL the write target for state that changes the view; read component state from it rather than the reverse. Back and Forward also return the scroll position the reader left.
 **Detect:** STATIC — the absence of a URL write next to state that visibly drives the view is visible in the component.
 **Source:** *10 Usability Heuristics* (user control and freedom) · https://www.nngroup.com/articles/mental-models/ (2024)
 
@@ -121,7 +123,7 @@ Where am I, where can I go, can I get back? These entries catch the step a user 
 
 ## A gated setup shows its locked steps and unlocks them from state
 
-**Principle:** where later steps depend on earlier ones, render the whole sequence from the first screen — the unavailable steps locked and labelled with what they need — and unlock each from its prerequisite existing.
+**Principle:** where later steps depend on earlier ones, render the whole sequence from the first screen — the unavailable steps locked, each showing what it needs — and unlock each from its prerequisite existing.
 **Mechanism:** one step at a time withholds the model of the process: the user can't see how much is left, or why the thing they came to configure isn't on screen. A step counter reading no real state also re-offers work whose side effects already happened — in setup, resources already created outside the app.
 **Code signal:**
   - `useState(0)` / `?step=` / `activeStep` as the only input deciding which panel renders — nothing queries whether the previous step's resource exists

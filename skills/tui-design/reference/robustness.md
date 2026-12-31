@@ -5,7 +5,7 @@ The production half: what the app does when the terminal is too small, the data 
 ## The minimum-size gate
 Pick `minWidth × minHeight` from the densest screen, not the simplest — a menu survives `40×10`, a six-column table does not. `80×24` is the conventional floor.
 
-Re-check on **every** resize event, not at startup. Below the floor, render one centered line (`Terminal too small — resize to at least 80×24`) and nothing else; a frame folded into itself reads as a crash and costs a bug report.
+Re-check on **every** resize event, not at startup. Below the floor, render one centered line (`Terminal too small. Resize to at least 80×24.`) and nothing else; a frame folded into itself reads as a crash and costs a bug report.
 
 ## Backpressure — count what you drop
 A log tail, an event feed or a metrics stream pushes faster than 60 frames a second can show, and the naive loop has two failure modes: unbounded memory, or a view that falls minutes behind while looking live.
@@ -34,7 +34,7 @@ Every row above is a designed surface, which is what `SKILL.md`'s *panics are bu
 ## Proving a frame
 A TUI's output is a string, which makes it more testable than most UI. This is the mechanism; what a slice owes before it's done is `SKILL.md`'s closing bar, and golden frames are how you pay it once instead of by hand every time.
 
-**Golden frames.** Render the view at a fixed size against fixed state and assert the whole string. Each framework has the seam: Bubble Tea's `View()` returns one, Ratatui has `TestBackend` with a `Buffer` to compare, Textual has `Pilot` plus snapshot testing, Ink has `ink-testing-library`. Pin the size in the test — a golden that reads the real terminal is flaky by construction.
+**Golden frames.** Render the view at a fixed size against fixed state and assert the whole string. Each framework has the seam: Bubble Tea's `View()` returns one (v2: its `Content`), Ratatui has `TestBackend` with a `Buffer` to compare, Textual has `Pilot` plus snapshot testing, Ink has `ink-testing-library`. Pin the size in the test — a golden that reads the real terminal is flaky by construction.
 
 **Pin `TERM` too.** `huh` switches a form to its accessible mode when `TERM=dumb` (`form.go`: width reset, `WithAccessible(true)`), so a keystroke-driven test walks a different code path — and panics there — on a cloud shell that sets `dumb` while CI doesn't. Set `TERM=xterm-256color` in the test (`t.Setenv`) rather than inheriting it.
 

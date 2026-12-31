@@ -13,11 +13,11 @@ Detail for **PM-named** screen passes and Step 5 acceptance checks. The lead **d
 Hand it:
 
 1. **Approved mockups** — paths or URLs for the screens in the slice, at the frames engineering must match.
-2. **Build spec pointer** — file or link from the PM brief.
+2. **Build spec pointer** — file or link from the PM brief, with the part map's design notes when there are any, and for a marketing page the designer's `reflect-design` list.
 3. **Target** — URLs/pages and the states the spec names that mockups do not show.
 4. **Report path** — per `gates.md`.
 
-When the mockups are a doop canvas, the seat has no doop tools: you read the frames and hand over each screenshot file, its drawn width and any extra spec viewport before the spawn (`skills/doop/SKILL.md` → *Handing frames to a seat that has no doop tools*).
+When the mockups are a doop canvas, the seat has no doop tools: you read the frames and hand over the screenshot and HTML files of each frame that is built, its drawn size and any extra spec viewport before the spawn (`skills/doop/SKILL.md` → *Handing frames to a seat that has no doop tools*).
 
 The seat compares the running UI to the mockups at **1440** and **375**. Mismatches are **FIX** findings for the builder. It still covers empty/error/loading/disabled/focus and traces breakage to `file:line`.
 
@@ -39,4 +39,4 @@ These have no seat and you never dispatch them — they run inline when the user
 - `skills/copywriting/SKILL.md` (PM loads when the task names it) · `skills/copy-editing/SKILL.md` (PM loads when the task names it) · `skills/cro/SKILL.md` (PM loads when the task names it) — on copy that already ships. A page not yet written is `conversion-copywriter`'s, routed before design (to the external designer) or build.
 - `skills/review-animations/SKILL.md` · `skills/improve-animations/SKILL.md` — motion craft review · roadmap (PM or lead `Read` when the task names that pass).
 
-Marketing copy for new pages: `conversion-copywriter` → PM → designer mockups → PM spec → engineering. In-product microcopy and flows: design spec only; technical SEO: `skills/seo-review/SKILL.md`.
+Marketing copy for new and redesigned pages: `conversion-copywriter` → PM → designer mockups → PM spec → engineering. In-product microcopy and flows: design spec only; technical SEO: `skills/seo-review/SKILL.md`.

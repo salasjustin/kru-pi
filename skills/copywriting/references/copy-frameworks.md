@@ -1,3 +1,4 @@
+<!-- the step-numbering rule, the close that says something new, real-only urgency and the FAQ form are adapted from `Leonxlnx/taste-skill` (main, sha bada7b7) → upstream `references/sections.md`, `references/copy.md`, `references/copy-moves.md` and `references/sections-library.md`, MIT © 2026 Leonxlnx. -->
 # Copy Frameworks Reference
 
 Headline formulas, page section types, and structural templates.
@@ -102,12 +103,14 @@ These are starting points. Fill every slot with specifics, and check the result 
 
 ## Landing Page Section Types
 
+A menu, for these sections and the templates below: a page takes one only where the argument needs it (`landing-page` → *3. Attach proof to the claim it clears*).
+
 ### Core Sections
 
 **Hero (Above the Fold)**
 - Headline + subheadline
 - Primary CTA
-- Supporting visual (product screenshot, hero image)
+- Supporting visual: the product doing its whole job; the problem on a page that opens on it, the people on an about page
 - Optional: Social proof bar
 
 **Social Proof Bar**
@@ -127,14 +130,15 @@ These are starting points. Fill every slot with specifics, and check the result 
 - Each: headline + explanation + proof if available
 
 **How It Works**
-- 3-4 numbered steps
+- 3-4 steps, numbered only when each one needs the one before
 - Reduces perceived complexity
 - Each step: action + outcome
 
 **Final CTA Section**
-- Recap value proposition
-- Repeat primary CTA
-- Risk reversal (guarantee, free trial)
+- Only when its heading has something new to add; without it, the page ends on its last section (`landing-page` → *5. Spend the length as a budget*)
+- That heading: a fact the page earned, a time or a price, a low-pressure exit, or the hero's promise back with that new fact. Never only the button's own words, and never the heading above it; saying the same thing twice says nothing
+- Primary CTA
+- At most one term of the offer (free trial, cancel any month)
 
 ---
 
@@ -163,10 +167,9 @@ These are starting points. Fill every slot with specifics, and check the result 
 - Addresses "Is this for me?" question
 
 **FAQ Section**
-- Address common objections
-- Good for SEO
-- Reduces support burden
-- 5-10 most common questions
+- Holds the one worry the page may answer, or what visitors came to weigh; other questions go where they act, or on a help page
+- Questions in the buyer's words, short enough to scan (about 60 characters); each answer opens with the answer and stays short (under about 50 words). Readers scan for one question and read one line
+- A full list of questions is a help page of its own
 
 **Comparison Section**
 - vs. competitors (name them or don't)
@@ -174,9 +177,10 @@ These are starting points. Fill every slot with specifics, and check the result 
 - Tables or side-by-side format
 
 **Integrations / Partners**
-- Logos of tools you connect with
-- "Works with your stack" messaging
-- Builds credibility
+- Only other products the visitor already uses, and what passes between them and yours
+- Never a part your product can't do its job without, such as its ways to pay: the hero shows that at work (`landing-page` → `reference/positioning.md`, *Sort the product's parts*)
+- Never the platforms your product can run on: those are a group of their own (same place)
+- With one or two, a line instead of a section
 
 **Founder Story / Manifesto**
 - Why you built this
@@ -239,10 +243,10 @@ This is a list, not a persuasive narrative.
 8. Comparison to alternatives
 9. Case study snippet
 10. FAQ
-11. Final CTA with guarantee
+11. Final CTA
 ```
 
-This tells a story and addresses objections.
+This tells a story.
 
 ---
 
@@ -254,7 +258,7 @@ This tells a story and addresses objections.
 3. 3 key benefits with icons
 4. Testimonial
 5. How it works (3 steps)
-6. Final CTA with guarantee
+6. Final CTA
 ```
 
 Good for ad landing pages where brevity matters.
@@ -270,7 +274,7 @@ Good for ad landing pages where brevity matters.
 4. Solution overview
 5. Use cases by role/department
 6. Security/compliance section
-7. Integration logos
+7. Integrations, when buyers look for the tools they already use
 8. Case study with metrics
 9. ROI/value section
 10. Contact/demo CTA
@@ -289,7 +293,7 @@ Addresses enterprise buyer concerns.
 4. Before/after comparison
 5. Early testimonials
 6. Launch pricing or early access offer
-7. CTA with urgency
+7. CTA, with urgency only if it is real (a launch price with an end date the business set)
 ```
 
 Good for ProductHunt, launches, or announcements.
@@ -321,7 +325,7 @@ For each benefit, include:
 ### How It Works Section
 
 Each step should be:
-- **Numbered**: Creates sense of progress
+- **Numbered only when order is real**: number steps when each depends on the one before. Independent features are not steps; numbers, arrows between cards, stair-stepped cards and oversized numerals claim an order they don't have
 - **Simple verb**: "Connect," "Set up," "Get"
 - **Outcome-oriented**: What they get from this step
 
@@ -378,7 +382,7 @@ Miss any beat and the reader stalls. No discomfort = no reason to move. No visio
 
 | Beat | Where it usually lives | Example |
 |------|------------------------|---------|
-| Current discomfort | Eyebrow, subhead, or problem-framed headline | "You shouldn't have to feel awkward sending out your scheduling link" |
+| Current discomfort | Subhead or problem-framed headline | "You shouldn't have to feel awkward sending out your scheduling link" |
 | Better vision | Headline or subhead | "Scheduling that feels considerate, not one-sided" |
 | Path to action | CTA + supporting proof | "Start scheduling free" |
 

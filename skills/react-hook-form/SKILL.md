@@ -6,8 +6,7 @@ user-invocable: false
 
 **RHF keeps the form outside React, and everything it does for you is an opt-in.** A `formState` property re-renders only if render *read* it — the Proxy tracks what it saw. A field arrives as the string the DOM held unless the registration asked for a conversion. And the values RHF holds are not the values the browser posts, so `FormData`, `getValues()` and the object your handler receives are three different objects. Every failure below is one missed opt-in, and none of them throw.
 
-Reproduced on **`react-hook-form@7.91.0`** (npm `latest`) + **`@hookform/resolvers@5.9.1`** (2026-10-24) with `zod@4.6.5`, `react@19.3.0`: the Proxy and `isValid` counts, `setValue`, `reset()`/`values`, `reference/wiring.md`'s submit ladder and `setError`, and `reference/fields.md`'s re-render table, `useFieldArray` and `fieldState`.
-Everything else reproduced on **`react-hook-form@7.88.0`** + **`@hookform/resolvers@5.9.1`** (2026-09-23), same `zod` and `react`. Re-verify after a minor bump.
+Reproduced on **`react-hook-form@7.94.0`** (npm `latest`) + **`@hookform/resolvers@7.0.29`** (2026-12-25) with `zod@4.6.7`, `valibot@1.6.0`, `react@19.3.1`, both reference files included. Re-verify after a minor bump.
 
 ## The Proxy tracks only what render read
 ```jsx
@@ -82,7 +81,7 @@ handleSubmit(onValid, (errors) => { … })
 // errors        → { name: … }   populated
 // formState.errors in the same closure → {}   the render that built the closure had none
 ```
-`criteriaMode` defaults to `'firstError'`, so `errors.x.types` is `undefined` and only one rule per field is reported; `'all'` populates `types` (`{ too_small: …, invalid_format: … }`) while `message` stays the first. A password field listing every unmet rule needs it. `valibotResolver` is stricter about it: it passes `abortPipeEarly: true` unless `criteriaMode` is `'all'`, so only the first failing `v.check`/`v.partialCheck` in a pipe reports — a test asserting two errors off one submit fails until the mode is set, or leaves one field invalid per submission (reproduced on `@hookform/resolvers@3.9.0`).
+`criteriaMode` defaults to `'firstError'`, so `errors.x.types` is `undefined` and only one rule per field is reported; `'all'` populates `types` (`{ too_small: …, invalid_format: … }`) while `message` stays the first. A password field listing every unmet rule needs it. `valibotResolver` is stricter about it: it passes `abortPipeEarly: true` unless `criteriaMode` is `'all'`, so only the first failing `v.check`/`v.partialCheck` in a pipe reports — a test asserting two errors off one submit fails until the mode is set, or leaves one field invalid per submission (reproduced).
 
 ## Spread `register` first
 ```jsx
@@ -94,7 +93,7 @@ The first form validates and submits happily with an empty string for a field th
 ## The accessibility attributes are yours to write
 `register` returns `{ name, onChange, onBlur, ref }` — all of it, with or without `shouldUseNativeValidation` — so after a failed submit the input carries only its `name` and whatever `id` you gave it. Every attribute that tells a screen reader the field is in error is yours, pointed at the `id` of the element rendering the message; `reference/fields.md` has the markup. RHF focuses the first errored field on a failed submit (`shouldFocusError`, default on).
 
-`reValidateMode` defaults to `'onChange'`, so once a submit has failed the errors clear as the PM loads — that path needs nothing from you.
+`reValidateMode` defaults to `'onChange'`, so once a submit has failed the errors clear as the user types — that path needs nothing from you.
 
 ## Consult current docs (official sources first)
 `https://react-hook-form.com/docs` is first-party — there is **no `llms.txt`** (404) — plus Context7 (`/react-hook-form/documentation`, and `/react-hook-form/resolvers` for the adapter). The API pages are accurate about shapes and quiet about cost: they document the Proxy subscription rule without the render counts, and `isValid`'s relationship to `mode` without the validation runs that subscribing turns on. Reproduce anything version-sensitive against the installed package.

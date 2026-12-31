@@ -4,7 +4,7 @@ description: Cloudflare Workers best practices for production applications. Use 
 user-invocable: false
 ---
 
-<!-- vendored verbatim from `cloudflare/skills` main:skills/workers-best-practices @ 49a31e0 (Apache-2.0; LICENSE kept).
+<!-- vendored verbatim from `cloudflare/skills` main:skills/workers-best-practices @ d1b6ab2 (Apache-2.0; LICENSE kept; `user-invocable: false` added to frontmatter).
      production Workers practice — handler shape, config, runtime limits; the `cloudflare` skill routes here.
      re-sync: re-download skills/workers-best-practices/ from the cloudflare/skills repo.
      two deviations, re-applied on re-sync: upstream's `## Skill feedback` section and `references/skill-feedback.md`

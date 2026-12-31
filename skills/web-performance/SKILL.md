@@ -4,7 +4,9 @@ description: Browser-side performance recipes for any stack — slow interaction
 user-invocable: false
 ---
 
-The recipe layer over Chrome's Modern Web Guidance performance guides (`guides/performance/<id>` in `GoogleChrome/modern-web-guidance-src`, Apache-2.0), which are the source. Every claim cites its guide id in `[brackets]`. Platform status was read from `api.webstatus.dev` on 2026-11-14 (`reference/baseline.md`); the three Baseline states and the aging rule are `modern-css`'s.
+<!-- the *Picture bytes* lines are technique adapted from `Leonxlnx/taste-skill` (main, sha bada7b7) → upstream `references/perf.md` and `references/photos.md`, MIT © 2026 Leonxlnx. -->
+
+The recipe layer over Chrome's Modern Web Guidance performance guides (`guides/performance/<id>` in `GoogleChrome/modern-web-guidance-src`, Apache-2.0), which are the source. Every claim cites its guide id in `[brackets]`; `[taste]` marks a line adapted from taste-skill's page notes. Platform status was read from `api.webstatus.dev` on the dates in `reference/baseline.md`; the three Baseline states and the aging rule are `modern-css`'s.
 
 Start from the symptom, measure before the first edit, and take the fixes in the order written: each one makes the next one measurable.
 
@@ -40,6 +42,10 @@ Traps:
 - `<video loading="lazy">` with no integer `width`/`height` keeps the default 300×150 box, which can fail to intersect the viewport and never load; `<audio loading="lazy">` needs `controls` for the same reason [lazy-load-video-and-audio].
 - A poster image is fetched eagerly even under `preload="none"`; `loading="lazy"` on the `<video>` is what defers it [lazy-load-video-and-audio].
 
+**Picture bytes** are the largest share of a content page's weight [taste]:
+- Serve photos as AVIF or WebP through `srcset`, with `sizes` set to the width each is shown at. The largest candidate is about twice the largest shown width: detail past 2x is hard to see even on a 3x phone, and its bytes still download.
+- A content photo is an `<img>`, not a CSS `background-image`. A background takes no `loading="lazy"` or `fetchpriority`, and the browser finds it only once the CSS is parsed.
+
 Write `fetchpriority` as `high` or `low` only, on the few tags where the browser's heuristic is known to be wrong; `importance` and `loading="auto"` are supported by no browser [optimize-image-priority, optimize-script-priority].
 
 ## Slow next page
@@ -57,13 +63,15 @@ Read shifts from the RUM already in place; the guides have no CLS-attribution re
 - A late-arriving block with no reserved box. For streamed placeholders give stable dimensions or a skeleton at the final size; announce progress in a small live region (not `role="alert"`) and leave focus where it is [out-of-order-html-streaming].
 - A flicker-removal hack that hides the page: next section.
 
+Causes past these, including shifts after a click, are catalogued in `${CLAUDE_PLUGIN_ROOT}/skills/modern-css/reference/layout-shift.md`. Its font-preload rows stay inside step 4's cap.
+
 ## Experiment flicker (client-side A/B tests)
 The variant script runs after first paint, so the original shows first. The old fix hides the page with `opacity: 0` for up to four seconds, which also lets people tap invisible content [flicker-free-client-side-ab-testing].
 1. In `<head>`: `<script async blocking="render">` for a file, `<script type="module" blocking="render">` for inline code. `blocking="render"` outside the head does nothing.
 2. Keep that script small (under about 100 ms) and have it set one attribute on `<html>`, with the variant's CSS keyed to it. Load analytics separately without `blocking`.
 3. Where `blocking` is unsupported, add the opacity snippet gated on `!Object.hasOwn(HTMLScriptElement.prototype, 'blocking')`. Using both everywhere stacks the delays.
 
-Traps: a slow or down third-party host delays first paint and no developer-set timeout applies; `blocking="render"` is Limited, so some browsers show the flicker without step 3. A server-rendered variant removes both, and is the first choice where feasible.
+Traps: a slow or down third-party host delays first paint and no developer-set timeout applies; `blocking="render"` is Newly available, so older browsers show the flicker without step 3. A server-rendered variant removes both, and is the first choice where feasible.
 
 ## What is outside this skill
 - Server caching, CDN, rendering strategy and bundler config are the stack seat's; `vercel-perf-optimizer` for Next.js on Vercel.

@@ -6,7 +6,7 @@ user-invocable: false
 
 **Base UI's dangerous failure is the composition that renders.** Every trap below mounts, opens and looks right: a trigger that lost its button semantics, a nested `<button>` from Radix muscle memory, a form field that submits a JSON blob where the server expects an id. The part anatomy itself is loud — a `Popup` outside its `Positioner` throws — so the anatomy is a docs lookup and this file is the quiet half.
 
-Reproduced on **`@base-ui/react@1.9.0`** (npm `latest`, 2026-11-02), React 19.3, jsdom 26, Node 24. A repo resolving `@base-ui-components/react` is a pre-1.0 install below the pin; migrate it as repo work first.
+Reproduced on **`@base-ui/react@1.10.0`** (npm `latest`, 2026-12-25), React 19.3.1, jsdom 31, Node 24. Re-verify after a minor bump. A repo resolving `@base-ui-components/react` is a pre-1.0 install below the pin; migrate it as repo work first.
 
 ## Consult current docs
 Component props and parts come from the source, never memory. `https://base-ui.com/llms.txt` indexes every page, and each page serves Markdown at its URL plus `.md` (`/react/components/select.md`) — props tables included. Context7 (`@base-ui/react`) when the site is unreachable. The handbook pages (*Composition*, *Animation*, *Forms*) carry the cross-component rules; read the matching one before the first part of that kind.
@@ -22,7 +22,7 @@ Base UI composes through the `render` prop; `asChild` is Radix's API and Base UI
 <Popover.Trigger render={<MyButton />}>Open</Popover.Trigger>   // one <button>, props merged
 ```
 
-Nested interactive content, a hydration error, and an unknown-prop warning — all dev-console only. `MyButton` forwards `ref` and spreads every received prop onto its DOM node, or the trigger renders and never opens. In a shadcn repo whose `components.json` has `base: "base-ui"`, the `components/ui` wrappers are already built this way; edit those, and the `shadcn` skill's `rules/base-vs-radix.md` covers the per-component API differences.
+Nested interactive content, a hydration error, and an unknown-prop warning — all dev-console only. `MyButton` forwards `ref` and spreads every received prop onto its DOM node, or the trigger renders and never opens. In a shadcn repo that `npx shadcn@latest info` reports as `base: base`, the `components/ui` wrappers are already built this way; edit those, and the `shadcn` skill's `rules/base-vs-radix.md` covers the per-component API differences.
 
 ## `nativeButton` follows the element, and its default flips per part
 A part that acts as a button reads `nativeButton` to decide which attributes to apply. The default is **`true`** on Triggers, `Close`, `Clear`, `ChipRemove`, Toast `Action` — and **`false`** on every `Item` (Menu `Item`/`RadioItem`/`CheckboxItem`/`SubmenuTrigger`, Select `Item`, Combobox `Item`). Set it whenever `render` changes the element away from that default:
